@@ -10,7 +10,7 @@ const hasContent = record => Object.values(record || {}).some(value => !isBlank(
 
 const mergeRecords = (existing, extracted, identityField, maximum) => {
   const result = (Array.isArray(existing) ? existing : []).map(item => ({ ...item }));
-  for (const extractedItem of (Array.isArray(extracted) ? extracted : []).filter(hasContent)) {
+  for (const extractedItem of (Array.isArray(extracted) ? extracted : []).filter(hasContent).slice(0, maximum)) {
     const identity = String(extractedItem?.[identityField] || '').trim().toLowerCase();
     let index = identity
       ? result.findIndex(item => String(item?.[identityField] || '').trim().toLowerCase() === identity)
@@ -26,7 +26,9 @@ const mergeRecords = (existing, extracted, identityField, maximum) => {
         .map(field => [field, isBlank(result[index]?.[field]) ? (extractedItem?.[field] || '') : result[index][field]]),
     );
   }
-  return result.slice(0, maximum);
+  // The extraction cap limits what autofill adds; it must not remove any
+  // existing rows (the application allows extra manually entered schools).
+  return result;
 };
 
 export function mergeResumeAutofill(current, extracted, metadata = {}) {

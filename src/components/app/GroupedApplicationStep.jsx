@@ -1,6 +1,6 @@
 import React from 'react';
 import NavigationButtons from './NavigationButtons';
-import { APPLICATION_STAGE_TASKS } from './Stepper';
+import { APPLICATION_STAGE_TASKS, clampApplicationTask } from './Stepper';
 
 export default function GroupedApplicationStep({
   children,
@@ -12,7 +12,7 @@ export default function GroupedApplicationStep({
 }) {
   const taskNames = APPLICATION_STAGE_TASKS[stepIndex] || [];
   const tasks = React.Children.toArray(children);
-  const safeActiveTask = Math.min(activeTask, Math.max(0, tasks.length - 1));
+  const safeActiveTask = Math.min(clampApplicationTask(stepIndex, activeTask), Math.max(0, tasks.length - 1));
 
   const moveBack = () => {
     if (safeActiveTask > 0) {

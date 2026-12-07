@@ -2,14 +2,7 @@ import React from 'react';
 import FormSection from '../app/FormSection';
 import FormField from '../app/FormField';
 import NavigationButtons from '../app/NavigationButtons';
-
-const OFFICE_OPTIONS = [
-  { value: 'No preference – Open to available opportunities', label: 'No preference — Open to opportunities' },
-  { value: 'Oahu – 94-429 Koaki Street, Suite 200, Waipahu, HI 96797', label: 'Oʻahu — Waipahu, HI' },
-  { value: 'Maui – 780 Alua Street, 1st Floor, Wailuku, HI 96793', label: 'Maui — Wailuku, HI' },
-  { value: 'Kauai – 1639 Haleukana Street, Unit #5, Lihue, HI 96766', label: 'Kauaʻi — Līhuʻe, HI' },
-  { value: 'Oakland – 344 20th Street, Suite 340, Oakland, CA 94612', label: 'Oakland — Oakland, CA' },
-];
+import { OFFICE_OPTIONS } from '@/lib/officeOptions';
 
 export default function ApplicationInfoStep({ formData, setFormData, onNext, onBack }) {
   const update = (field, value) => setFormData(prev => ({ ...prev, [field]: value }));

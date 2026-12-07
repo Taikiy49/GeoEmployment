@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, CheckCircle2, Pencil } from 'lucide-react';
 import FormSection from '../app/FormSection';
 import NavigationButtons from '../app/NavigationButtons';
 import { getSubmissionIssues } from '@/lib/applicationValidation';
+import { getEducationLevelLabel } from '@/lib/educationOptions';
 
 export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, requiredFields = [] }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const submitErrorRef = useRef(null);
   const submissionIssues = getSubmissionIssues(formData, requiredFields);
   const cannotSubmit = submissionIssues.length > 0;
   const actionGroups = new Map();
+  const employment = (formData.employment || []).filter(hasEnteredDetails);
+  const education = (formData.education || []).filter(hasEnteredDetails);
+
+  useEffect(() => {
+    if (submitError) submitErrorRef.current?.focus();
+  }, [submitError]);
 
   submissionIssues.forEach(({ step, task, section, label }) => {
     const groupKey = `${step}:${task}`;
@@ -42,7 +50,7 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
           {cannotSubmit ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
               <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-amber-950">
                     {submissionIssues.length} required {submissionIssues.length === 1 ? 'item needs' : 'items need'} your attention
@@ -66,14 +74,14 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
                         {action.items.join(', ')}
                       </span>
                     </span>
-                    <ArrowRight className="h-4 w-4 flex-shrink-0 text-brand transition-transform group-hover:translate-x-0.5" />
+                    <ArrowRight aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-brand transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
                   </button>
                 ))}
               </div>
             </div>
           ) : (
             <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-emerald-600" />
+              <CheckCircle2 aria-hidden="true" className="h-5 w-5 flex-shrink-0 text-emerald-600" />
               <div>
                 <p className="text-sm font-bold text-emerald-900">Ready to submit</p>
                 <p className="text-xs text-emerald-700">All required information and signatures are complete.</p>
@@ -82,9 +90,10 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
           )}
 
           <ReviewBlock title="Personal Information" onEdit={() => onNavigate(1, 2)}>
-            <ReviewRow label="Name" value={`${formData.firstName || ''} ${formData.middleName || ''} ${formData.lastName || ''}`.trim()} />
+            <ReviewRow label="Name" value={[formData.firstName, formData.middleName, formData.lastName].filter(Boolean).join(' ')} />
             <ReviewRow label="Email" value={formData.email} />
-            <ReviewRow label="Phone" value={formData.phone || formData.cell} />
+            <ReviewRow label="Home Phone" value={formData.phone} />
+            <ReviewRow label="Cell Phone" value={formData.cell} />
             <ReviewRow label="Address" value={[formData.address, formData.city, formData.state, formData.zip].filter(Boolean).join(', ')} />
           </ReviewBlock>
 
@@ -94,72 +103,76 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
             <ReviewRow label="Driver's License" value={formData.driverLicense} />
             <ReviewRow label="Application Date" value={formData.applicationDate} />
             <ReviewRow label="Available Start" value={formData.availableStartDate} />
+            <ReviewRow label="Résumé" value={formData.resumeFileUrl ? formData.resumeFileName || 'Attached' : 'No attachment'} onEdit={() => onNavigate(1, 0)} />
           </ReviewBlock>
 
           <ReviewBlock title="Employment History" onEdit={() => onNavigate(2, 0)}>
-            {formData.employment.map((job, i) => (
-              job.company ? (
-                <div key={i} className="mb-2 last:mb-0">
-                  <p className="text-sm font-medium text-brand">{job.position || 'Position'} at {job.company}</p>
-                  <p className="text-xs text-brand-muted">{job.dateFrom} — {job.dateTo || 'Present'}</p>
-                </div>
-              ) : null
+            {employment.length === 0 && <p className="text-xs text-brand-muted">No employment history entered.</p>}
+            {employment.map((job, i) => (
+              <div key={i} className="mb-2 last:mb-0">
+                <p className="break-words text-sm font-medium text-brand">{[job.position, job.company].filter(Boolean).join(' at ') || `Employment entry ${i + 1}`}</p>
+                {(job.dateFrom || job.dateTo) && (
+                  <p className="break-words text-xs text-brand-muted">{[job.dateFrom, job.dateTo || 'Present'].filter(Boolean).join(' — ')}</p>
+                )}
+              </div>
             ))}
           </ReviewBlock>
 
           <ReviewBlock title="Education" onEdit={() => onNavigate(2, 1)}>
-            <ReviewRow label="Highest Level" value={formData.highestEducationLevel} />
-            {formData.education.map((edu, i) => (
-              edu.institution ? (
-                <div key={i} className="mb-2 last:mb-0">
-                  <p className="text-sm font-medium text-brand">{edu.degree} — {edu.field}</p>
-                  <p className="text-xs text-brand-muted">{[edu.institution, edu.location, edu.yearCompleted].filter(Boolean).join(', ')}</p>
-                </div>
-              ) : null
+            <ReviewRow label="Highest Level" value={getEducationLevelLabel(formData.highestEducationLevel)} />
+            {education.map((edu, i) => (
+              <div key={i} className="mb-2 last:mb-0">
+                <p className="break-words text-sm font-medium text-brand">{[edu.degree, edu.field].filter(Boolean).join(' — ') || edu.institution || `Education entry ${i + 1}`}</p>
+                <p className="break-words text-xs text-brand-muted">{[edu.degree || edu.field ? edu.institution : '', edu.location, edu.yearCompleted].filter(Boolean).join(', ')}</p>
+              </div>
             ))}
           </ReviewBlock>
 
-          <ReviewBlock title="Certifications & Acknowledgments" onEdit={() => onNavigate(3, 0)}>
-            <ReviewRow label="Reference Authorization" value={formData.certifyInitials ? `Initialed: ${formData.certifyInitials}` : 'Missing'} />
-            <ReviewRow label="Medical Policy" value={formData.medInitials ? `Initialed: ${formData.medInitials}` : 'Missing'} />
-            <ReviewRow label="FCRA Disclosure" value={formData.fcrInitials ? `Initialed: ${formData.fcrInitials}` : 'Missing'} />
+          <ReviewBlock title="Certifications & Acknowledgments">
             <ReviewRow
-              label="Employment Certification"
-              value={formData.certificationAgreed
-                ? `${formData.certificationSignature || 'Signature missing'} · ${formData.certificationDate || 'Date missing'}`
-                : 'Not signed'}
+              label="Reference Authorization"
+              value={formData.certifyInitials ? `Initialed: ${formData.certifyInitials}` : 'Missing initials'}
+              onEdit={() => onNavigate(3, 0)}
             />
-            <ReviewRow label="Resume Uploaded" value={formData.resumeFileUrl ? 'Yes' : 'No'} />
+            <ReviewRow
+              label="Medical Policy"
+              value={formData.medInitials ? `Initialed: ${formData.medInitials}` : 'Missing initials'}
+              onEdit={() => onNavigate(3, 1)}
+            />
+            <ReviewRow
+              label="Certification & Disclosures"
+              value={<>
+                <span className="block">FCRA: {formData.fcrInitials ? `Initialed: ${formData.fcrInitials}` : 'Missing initials'}</span>
+                <span className="block">{signatureSummary(formData.certificationAgreed, formData.certificationSignature, formData.certificationDate)}</span>
+              </>}
+              onEdit={() => onNavigate(3, 3)}
+            />
           </ReviewBlock>
 
           <ReviewBlock title="Alcohol & Drug Testing Agreement" onEdit={() => onNavigate(4, 0)}>
             <ReviewRow
               label="Applicant Signature"
-              value={formData.drugTestAgreed
-                ? `${formData.drugTestSignature || 'Signature missing'} · ${formData.drugTestDate || 'Date missing'}`
-                : 'Not signed'}
+              value={signatureSummary(formData.drugTestAgreed, formData.drugTestSignature, formData.drugTestDate)}
             />
           </ReviewBlock>
 
-          <ReviewBlock title="Voluntary Self-Identification Records" onEdit={() => onNavigate(5, 0)}>
+          <ReviewBlock title="Voluntary Self-Identification Records">
             <ReviewRow
               label="EEO Survey"
-              value={formData.eeoGender || formData.eeoRace
-                ? `${formData.eeoName || 'Name not provided'} · ${formData.eeoDate || 'Date not provided'}`
-                : 'No response provided'}
+              value={[formData.eeoGender || formData.eeoRace ? 'Response selected' : 'No selection', formData.eeoName, formData.eeoDate].filter(Boolean).join(' · ')}
+              onEdit={() => onNavigate(5, 0)}
             />
             <ReviewRow
               label="Veteran Form"
-              value={formData.veteranStatus
-                ? `${formData.vetSignature || 'Signature not provided'} · ${formData.vetDate || 'Date not provided'}`
-                : 'No response provided'}
+              value={[formData.veteranStatus === 'noAnswer' ? 'Declined to self-identify' : formData.veteranStatus ? 'Response selected' : 'No selection', formData.vetSignature, formData.vetDate].filter(Boolean).join(' · ')}
+              onEdit={() => onNavigate(5, 1)}
             />
           </ReviewBlock>
 
           {submitError && (
-            <div role="alert" className="flex items-start gap-2 p-4 rounded-lg bg-red-50 border border-red-200">
-              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-              <p className="text-xs text-red-700">{submitError}</p>
+            <div ref={submitErrorRef} role="alert" tabIndex={-1} className="flex scroll-mt-28 items-start gap-2 p-4 rounded-lg bg-red-50 border border-red-200">
+              <AlertCircle aria-hidden="true" className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+              <p className="min-w-0 break-words text-xs text-red-700">{submitError}</p>
             </div>
           )}
         </div>
@@ -175,32 +188,47 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
   );
 }
 
-function ReviewBlock({ title, children, onEdit }) {
+const hasEnteredDetails = value => Object.values(value || {}).some(item => String(item ?? '').trim());
+
+function signatureSummary(acknowledged, signature, date) {
+  return acknowledged
+    ? `${signature || 'Signature missing'} · ${date || 'Date missing'}`
+    : 'Acknowledgment required';
+}
+
+function ReviewEdit({ label, onEdit, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`Edit ${label}`}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-brand-muted hover:bg-white hover:text-brand-hover ${className}`}
+    >
+      <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
+    </button>
+  );
+}
+
+function ReviewBlock({ title, children, onEdit = undefined }) {
   return (
     <div className="bg-brand-soft rounded-lg border border-brand-line p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h4 className="text-sm font-semibold text-brand">{title}</h4>
-        {onEdit && (
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Edit ${title}`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-brand-muted hover:bg-white hover:text-brand-hover"
-          >
-            <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
-          </button>
-        )}
+        {onEdit && <ReviewEdit label={title} onEdit={onEdit} />}
       </div>
       {children}
     </div>
   );
 }
 
-function ReviewRow({ label, value }) {
+function ReviewRow({ label, value, onEdit = undefined }) {
   return (
-    <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <span className="text-xs text-brand-muted">{label}</span>
-      <span className="break-words text-sm font-medium text-brand sm:max-w-[65%] sm:text-right">{value || '—'}</span>
+    <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <span className="text-xs text-brand-muted">{label}</span>
+        <span className="min-w-0 break-words text-sm font-medium text-brand sm:max-w-[65%] sm:text-right">{value || '—'}</span>
+      </div>
+      {onEdit && <ReviewEdit label={label} onEdit={onEdit} className="self-start" />}
     </div>
   );
 }

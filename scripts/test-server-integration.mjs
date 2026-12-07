@@ -63,6 +63,7 @@ const request = async (path, { method = 'GET', body, auth = false, headers = {},
   return response;
 };
 const data = {
+  applicationDate: '2026-09-13',
   firstName: 'Integration', lastName: 'TEST', email: 'applicant@example.com', address: '123 Test Street', city: 'Waipahu', state: 'HI', zip: '96797',
   positionAppliedFor: 'General Application', preferredLocation: 'Waipahu, HI', highestEducationLevel: 'high_school',
   certifyInitials: 'IT', medInitials: 'IT', fcrInitials: 'IT',
@@ -91,6 +92,8 @@ try {
     await request('/api/submit-application', { method: 'POST', body, status: 400 });
   }
   for (const malformed of [
+    { applicationDate: '' }, { applicationDate: '2026-02-30' }, { applicationDate: '10000-12-01' },
+    { certificationDate: '10000-12-01' }, { drugTestDate: '0000-12-01' },
     { eeoName: { unexpected: 'object' } }, { affiliations: ['not', 'text'] },
     { knowEmployeeName: 42 }, { canPerformDuties: 'false' },
     { eeoDate: '2026-02-30' }, { vetDate: 'tomorrow' },

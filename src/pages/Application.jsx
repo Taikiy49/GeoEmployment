@@ -6,13 +6,15 @@ import { motion } from 'framer-motion';
 import Header from '../components/app/Header';
 import useSEO from '../hooks/useSEO';
 import AppFooter from '../components/app/AppFooter';
-import Stepper from '../components/app/Stepper';
+import Stepper, { clampApplicationTask } from '../components/app/Stepper';
 import StepShell from '../components/app/StepShell';
 import AccessibilityToolbar from '../components/app/AccessibilityToolbar';
 import GroupedApplicationStep from '../components/app/GroupedApplicationStep';
 import { INITIAL_FORM_DATA } from '../lib/initialFormData';
 import { deleteResumeFile, getResumeFile, resumeRecordToAttachment, saveResumeFile } from '../lib/resumeStorage';
-import { getSubmissionIssues } from '../lib/applicationValidation';
+import { getApplicationProgress, getSubmissionIssues } from '../lib/applicationValidation';
+import { REQUIRED_APPLICATION_FIELDS } from '../../shared/application-validation.js';
+import { officeOptionValue } from '../lib/officeOptions';
 
 import StartStep from '../components/steps/StartStep';
 import ResumeStep from '../components/steps/ResumeStep';
@@ -33,6 +35,7 @@ import ReviewStep from '../components/steps/ReviewStep';
 const SAVE_DEBOUNCE_MS = 2500;
 const FLOW_VERSION = 'simple-v3';
 const FINAL_REVIEW_STEP = 6;
+const sameResume = (a, b) => a === b || Boolean(a && b && a.filename === b.filename && a.type === b.type && a.content === b.content);
 
 const mapV2Step = step => {
   const value = Number.isFinite(Number(step)) ? Number(step) : 0;
@@ -54,9 +57,10 @@ const mapLegacyStep = (step) => {
 
 const restoreStep = (step, version) => {
   if (version === FLOW_VERSION) {
-    return Math.min(Math.max(Number(step) || 0, 0), FINAL_REVIEW_STEP);
+    const index = Number(step);
+    return Number.isFinite(index) ? Math.min(Math.max(Math.trunc(index), 0), FINAL_REVIEW_STEP) : 0;
   }
-  if (version === 'simple-v2') return mapV2Step(step);
+  if (version === 'simple-v2') return mapV2Step(Math.trunc(Number(step)));
   return mapLegacyStep(step);
 };
 
@@ -71,29 +75,15 @@ const readSavedFormData = (rawValue) => {
   return { data, savedAt: Number(_localSavedAt) || 0 };
 };
 
-const normalizeEducationEntries = data => {
+const normalizeSavedForm = data => {
   const blank = () => ({ institution: '', location: '', degree: '', field: '', yearCompleted: '' });
   const entries = (Array.isArray(data?.education) ? data.education : [])
     .filter((item, index) => index < 2 || Object.values(item || {}).some(value => String(value || '').trim()));
   while (entries.length < 2) entries.push(blank());
-  return { ...data, education: entries };
+  return { ...data, education: entries, preferredLocation: officeOptionValue(data?.preferredLocation) };
 };
 
-const REQUIRED_FIELDS = [
-  ['firstName', 'First name'],
-  ['lastName', 'Last name'],
-  ['email', 'Email address'],
-  ['address', 'Street address'],
-  ['city', 'City'],
-  ['state', 'State'],
-  ['zip', 'ZIP code'],
-  ['positionAppliedFor', 'Position applied for'],
-  ['preferredLocation', 'Preferred office location'],
-  ['certifyInitials', 'Reference authorization initials'],
-  ['medInitials', 'Medical-policy acknowledgment initials'],
-  ['fcrInitials', 'FCRA disclosure initials'],
-  ['highestEducationLevel', 'Highest education level'],
-];
+const readActiveTasks = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 
 export default function Application() {
   const { requisitionId } = useParams();
@@ -123,13 +113,13 @@ export default function Application() {
   });
   const [activeTasks, setActiveTasks] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(`${storageKey}_tasks`) || '{}');
+      return readActiveTasks(JSON.parse(localStorage.getItem(`${storageKey}_tasks`) || '{}'));
     } catch { return {}; }
   });
   const [formData, setFormData] = useState(() => {
     try {
       const { data } = readSavedFormData(localStorage.getItem(storageKey));
-      return data ? normalizeEducationEntries({ ...INITIAL_FORM_DATA, ...data }) : INITIAL_FORM_DATA;
+      return data ? normalizeSavedForm({ ...INITIAL_FORM_DATA, ...data }) : INITIAL_FORM_DATA;
     } catch { return INITIAL_FORM_DATA; }
   });
   const [submitted, setSubmitted] = useState(false);
@@ -141,12 +131,15 @@ export default function Application() {
   const [resumeToken, setResumeToken] = useState(() => {
     try { return localStorage.getItem(`${storageKey}_resumeToken`) || ''; } catch { return ''; }
   });
-  const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved
+  const [restoringDraft, setRestoringDraft] = useState(() => new URLSearchParams(window.location.search).has('resume'));
+  const [deviceSaveSucceeded, setDeviceSaveSucceeded] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('idle'); // private link: idle | saving | saved | error
   const [draftRestored, setDraftRestored] = useState(false);
   const [resumeLinkOpen, setResumeLinkOpen] = useState(false);
   const [resumeLinkEmail, setResumeLinkEmail] = useState('');
   const [resumeLinkStatus, setResumeLinkStatus] = useState('idle');
   const [resumeLinkError, setResumeLinkError] = useState('');
+  const sendingLinkRef = useRef(false);
   const resumeDialogRef = useRef(null);
   const applicationSurfaceRef = useRef(null);
   useLayoutEffect(() => {
@@ -155,11 +148,9 @@ export default function Application() {
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [submitted]);
   const submissionIdRef = useRef('');
-  const saveTimerRef = useRef(null);
-  const saveStatusTimerRef = useRef(null);
-  const isFirstRender = useRef(true);
+  const draftSaveQueueRef = useRef(Promise.resolve());
   const applyingExternalUpdateRef = useRef(false);
-  const serverResumeSignatureRef = useRef('');
+  const serverResumeRef = useRef(null);
   const latestLocalSaveRef = useRef((() => {
     try { return readSavedFormData(localStorage.getItem(storageKey)).savedAt; } catch { return 0; }
   })());
@@ -208,20 +199,12 @@ export default function Application() {
   }, [resumeLinkOpen, resumeLinkStatus]);
 
   const restoreSavedResume = useCallback(async (baseData = null) => {
+    // Draft metadata is authoritative about removal. An IndexedDB delete may
+    // still be pending when the applicant reloads or opens another tab.
+    if (!baseData?.resumeFileUrl) return baseData;
     try {
       const record = await getResumeFile(storageKey);
-      if (!record) {
-        if (baseData?.resumeFileUrl) {
-          return {
-            ...baseData,
-            resumeFileUrl: '',
-            resumeFileName: '',
-            resumeFileSize: 0,
-            resumeAttachment: null,
-          };
-        }
-        return baseData;
-      }
+      if (!record) return baseData;
       const attachment = await resumeRecordToAttachment(record);
       return {
         ...(baseData || {}),
@@ -238,15 +221,18 @@ export default function Application() {
 
   // Restore the actual resume file from IndexedDB on refresh or in a new tab.
   useEffect(() => {
+    if (restoringDraft) return;
     let active = true;
     restoreSavedResume(formData).then((restored) => {
       if (!active || !restored) return;
       const changed = restored.resumeAttachment !== formData.resumeAttachment
         || restored.resumeFileUrl !== formData.resumeFileUrl;
-      if (changed) setFormData(restored);
+      if (changed) setFormData(previous => previous.resumeFileUrl !== formData.resumeFileUrl || previous.resumeAttachment
+        ? previous
+        : { ...previous, resumeAttachment: restored.resumeAttachment, resumeFileUrl: restored.resumeFileUrl, resumeFileName: restored.resumeFileName, resumeFileSize: restored.resumeFileSize });
     });
     return () => { active = false; };
-  }, [storageKey]);
+  }, [storageKey, restoringDraft]);
 
   // Load requisition
   useEffect(() => {
@@ -257,7 +243,7 @@ export default function Application() {
           setFormData(prev => ({
             ...prev,
             positionAppliedFor: prev.positionAppliedFor || req.title,
-            preferredLocation: prev.preferredLocation || req.office || '',
+            preferredLocation: prev.preferredLocation || officeOptionValue(req.office),
           }));
         }
       });
@@ -269,7 +255,7 @@ export default function Application() {
     }
   }, [requisitionId]);
 
-  const draftPayload = useCallback((attachment = null) => {
+  const draftPayload = useCallback((attachment = undefined) => {
     const { resumeAttachment: _resumeAttachment, resumeParsedPreview: _preview, ...persistableFormData } = formData;
     return {
       requisitionId: requisitionId || null,
@@ -281,7 +267,8 @@ export default function Application() {
       activeTasks,
       flowVersion: FLOW_VERSION,
       savedAt: new Date().toISOString(),
-      ...(attachment ? { resumeAttachment: attachment } : {}),
+      // Omitted = leave the server file alone; null = explicitly remove it.
+      ...(attachment !== undefined ? { resumeAttachment: attachment } : {}),
     };
   }, [formData, requisitionId, requisition, currentStep, completedSteps, activeTasks, resumeLinkEmail]);
 
@@ -296,39 +283,43 @@ export default function Application() {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const token = urlParams.get('resume');
-    if (!token) return;
+    if (token === null) return;
     let active = true;
-    fetch(`/api/application-drafts/resume?token=${encodeURIComponent(token)}`, { headers: { Accept: 'application/json' } })
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    fetch(`/api/application-drafts/resume?token=${encodeURIComponent(token)}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
       .then(async response => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'This private link could not be opened.');
         return result.draft;
       })
       .then(async draft => {
-        if (!active || !draft?.formData) return;
-        let attachment = draft.resumeAttachment || null;
-        if (attachment?.content && attachment?.filename) {
-          const file = attachmentToFile(attachment);
-          await saveResumeFile(storageKey, file);
-          serverResumeSignatureRef.current = `${attachment.filename}:${attachment.content.length}`;
-        }
-        const restored = normalizeEducationEntries({
+        if (!active) return;
+        if (!draft?.formData) throw new Error('This private link could not be opened.');
+        const attachment = draft.resumeAttachment?.content && draft.resumeAttachment?.filename ? draft.resumeAttachment : null;
+        const file = attachment ? attachmentToFile(attachment) : null;
+        if (file) await saveResumeFile(storageKey, file).catch(() => {});
+        else await deleteResumeFile(storageKey).catch(() => {});
+        if (!active) return;
+        serverResumeRef.current = { token, attachment };
+        const restored = normalizeSavedForm({
           ...INITIAL_FORM_DATA,
           ...draft.formData,
-          ...(attachment ? {
-            resumeAttachment: attachment,
-            resumeFileUrl: `attached:${attachment.filename}`,
-            resumeFileName: attachment.filename,
-            resumeFileSize: Math.round((attachment.content.length * 3) / 4),
-          } : {}),
+          resumeAttachment: attachment,
+          resumeFileUrl: attachment ? `attached:${attachment.filename}` : '',
+          resumeFileName: attachment?.filename || '',
+          resumeFileSize: file?.size || 0,
         });
-        applyingExternalUpdateRef.current = true;
         setFormData(restored);
-        setCurrentStep(restoreStep(draft.currentStep || 1, draft.flowVersion));
+        setCurrentStep(restoreStep(draft.currentStep ?? 1, draft.flowVersion));
         setCompletedSteps(restoreCompletedSteps(draft.completedSteps || [], draft.flowVersion));
-        setActiveTasks(draft.activeTasks || {});
+        setActiveTasks(readActiveTasks(draft.activeTasks));
         setResumeToken(token);
-        localStorage.setItem(`${storageKey}_resumeToken`, token);
+        setSaveStatus('saved');
+        try { localStorage.setItem(`${storageKey}_resumeToken`, token); } catch {}
         setDraftRestored(true);
         urlParams.delete('resume');
         const cleaned = `${window.location.pathname}${urlParams.size ? `?${urlParams}` : ''}${window.location.hash}`;
@@ -336,16 +327,21 @@ export default function Application() {
       })
       .catch(error => {
         if (!active) return;
-        setResumeLinkError(error.message);
+        setResumeLinkError(error.name === 'AbortError' ? 'The private link took too long to open. Try opening the link again.' : error.message);
         setResumeLinkOpen(true);
         urlParams.delete('resume');
         window.history.replaceState({}, '', `${window.location.pathname}${urlParams.size ? `?${urlParams}` : ''}`);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (active) setRestoringDraft(false);
       });
-    return () => { active = false; };
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, []);
 
   // Persist lightweight fields synchronously after every committed edit.
   useLayoutEffect(() => {
+    if (restoringDraft) return;
     if (applyingExternalUpdateRef.current) {
       applyingExternalUpdateRef.current = false;
       return;
@@ -355,20 +351,19 @@ export default function Application() {
       const savedAt = Date.now();
       latestLocalSaveRef.current = savedAt;
       localStorage.setItem(storageKey, JSON.stringify({ ...persistableFormData, _localSavedAt: savedAt }));
-      setSaveStatus('saved');
-      if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
-      saveStatusTimerRef.current = setTimeout(() => setSaveStatus('idle'), 2500);
-    } catch {}
-  }, [formData, storageKey]);
+      setDeviceSaveSucceeded(true);
+    } catch { setDeviceSaveSucceeded(false); }
+  }, [formData, storageKey, restoringDraft]);
 
   useLayoutEffect(() => {
+    if (restoringDraft) return;
     try {
       localStorage.setItem(`${storageKey}_step`, String(currentStep));
       localStorage.setItem(`${storageKey}_completed`, JSON.stringify(completedSteps));
       localStorage.setItem(`${storageKey}_tasks`, JSON.stringify(activeTasks));
       localStorage.setItem(`${storageKey}_flowVersion`, FLOW_VERSION);
     } catch {}
-  }, [currentStep, completedSteps, activeTasks, storageKey]);
+  }, [currentStep, completedSteps, activeTasks, storageKey, restoringDraft]);
 
   // Keep multiple open tabs synchronized to the newest saved draft.
   useEffect(() => {
@@ -380,9 +375,10 @@ export default function Application() {
           if (!data || savedAt <= latestLocalSaveRef.current) return;
           latestLocalSaveRef.current = savedAt;
           const restored = await restoreSavedResume({ ...INITIAL_FORM_DATA, ...data });
+          if (savedAt !== latestLocalSaveRef.current) return;
           applyingExternalUpdateRef.current = true;
-          setFormData(restored || { ...INITIAL_FORM_DATA, ...data });
-          setSaveStatus('saved');
+          setFormData(normalizeSavedForm(restored || { ...INITIAL_FORM_DATA, ...data }));
+          setDeviceSaveSucceeded(true);
           setDraftRestored(true);
         } catch {}
       }
@@ -396,7 +392,7 @@ export default function Application() {
       }
       if (event.key === `${storageKey}_tasks` && event.newValue) {
         try {
-          setActiveTasks(JSON.parse(event.newValue));
+          setActiveTasks(readActiveTasks(JSON.parse(event.newValue)));
         } catch {}
       }
     };
@@ -404,49 +400,52 @@ export default function Application() {
     return () => window.removeEventListener('storage', handleStorage);
   }, [restoreSavedResume, storageKey]);
 
-  // Once a private link exists, keep the encrypted-token draft current on the server.
+  // Once a private link exists, keep the draft current. Serialize PUTs so a
+  // slow save cannot overwrite a newer edit or resurrect a removed attachment.
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    if (!resumeToken || !formData.email || currentStep === 0) return;
-
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (restoringDraft || !resumeToken || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(formData.email || '').trim()) || currentStep === 0) return;
     setSaveStatus('saving');
-
-    saveTimerRef.current = setTimeout(async () => {
-      try {
-        const attachment = formData.resumeAttachment;
-        const signature = attachment?.content ? `${attachment.filename}:${attachment.content.length}` : '';
-        const includeAttachment = attachment && signature !== serverResumeSignatureRef.current;
-        const response = await fetch('/api/application-drafts', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resumeToken}` },
-          body: JSON.stringify({ draft: draftPayload(includeAttachment ? attachment : null) }),
-        });
-        if (!response.ok) throw new Error(response.status === 404 ? 'EXPIRED' : 'SAVE_FAILED');
-        if (includeAttachment) serverResumeSignatureRef.current = signature;
-        setSaveStatus('saved');
-        setTimeout(() => setSaveStatus('idle'), 2000);
-      } catch (error) {
-        if (error.message === 'EXPIRED') {
-          setResumeToken('');
-          localStorage.removeItem(`${storageKey}_resumeToken`);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const save = async () => {
+        if (cancelled) return;
+        const attachment = formData.resumeAttachment || (formData.resumeFileUrl ? undefined : null);
+        const previous = serverResumeRef.current;
+        const change = previous?.token === resumeToken && sameResume(attachment, previous.attachment)
+          ? undefined : attachment;
+        try {
+          const response = await fetch('/api/application-drafts', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resumeToken}` },
+            body: JSON.stringify({ draft: draftPayload(change) }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!response.ok) throw new Error(response.status === 404 ? 'EXPIRED' : 'SAVE_FAILED');
+          if (change !== undefined) serverResumeRef.current = { token: resumeToken, attachment };
+          if (!cancelled) setSaveStatus('saved');
+        } catch (error) {
+          if (cancelled) return;
+          if (error.message === 'EXPIRED') {
+            setResumeToken('');
+            try { localStorage.removeItem(`${storageKey}_resumeToken`); } catch {}
+          }
+          setSaveStatus('error');
         }
-        setSaveStatus('idle');
-      }
+      };
+      draftSaveQueueRef.current = draftSaveQueueRef.current.then(save, save);
     }, SAVE_DEBOUNCE_MS);
 
-    return () => clearTimeout(saveTimerRef.current);
-  }, [formData, currentStep, completedSteps, activeTasks, resumeToken, draftPayload, storageKey]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [formData, currentStep, completedSteps, activeTasks, resumeToken, draftPayload, storageKey, restoringDraft]);
 
   const emailContinueLink = async () => {
+    if (sendingLinkRef.current) return;
     const email = String(resumeLinkEmail || formData.email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setResumeLinkError('Enter a valid email address.');
       return;
     }
+    sendingLinkRef.current = true;
     setResumeLinkStatus('sending');
     setResumeLinkError('');
     try {
@@ -473,13 +472,15 @@ export default function Application() {
       setResumeToken(result.token);
       setFormData(previous => ({ ...previous, email }));
       localStorage.setItem(`${storageKey}_resumeToken`, result.token);
-      if (attachment?.content) serverResumeSignatureRef.current = `${attachment.filename}:${attachment.content.length}`;
+      serverResumeRef.current = { token: result.token, attachment };
       setResumeLinkEmail(email);
       setResumeLinkStatus('sent');
       setSaveStatus('saved');
     } catch (error) {
       setResumeLinkError(error.message);
       setResumeLinkStatus('idle');
+    } finally {
+      sendingLinkRef.current = false;
     }
   };
 
@@ -531,7 +532,7 @@ export default function Application() {
       }
       submissionResumeAttachment = await resumeRecordToAttachment(storedResume);
     }
-    const submissionIssues = getSubmissionIssues(formData, REQUIRED_FIELDS);
+    const submissionIssues = getSubmissionIssues(formData);
     if (submissionIssues.length) {
       throw new Error(`Complete these required items before submitting: ${submissionIssues.map(item => item.label).join('; ')}.`);
     }
@@ -604,8 +605,25 @@ export default function Application() {
   };
 
   const stepProps = { formData, setFormData, onNext: goNext, onBack: goBack };
-  const activeTask = activeTasks[currentStep] || 0;
-  const submissionIssues = getSubmissionIssues(formData, REQUIRED_FIELDS);
+  const activeTask = clampApplicationTask(currentStep, activeTasks[currentStep]);
+  const submissionIssues = getSubmissionIssues(formData);
+  const applicationProgress = getApplicationProgress(submissionIssues);
+  const cloudEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(formData.email || '').trim());
+  const savingRemotely = Boolean(resumeToken && cloudEmailValid && saveStatus === 'saving');
+  const savedRemotely = Boolean(resumeToken && cloudEmailValid && saveStatus === 'saved');
+  const saveMessage = savingRemotely ? 'Saving securely…'
+    : savedRemotely ? 'Saved securely'
+      : resumeToken && !cloudEmailValid ? 'Enter a valid email to sync across devices'
+        : resumeToken && saveStatus === 'error' ? (deviceSaveSucceeded ? 'Saved on this device only' : 'Could not save your progress')
+          : deviceSaveSucceeded ? 'Saved on this device' : 'Could not save on this device';
+  const openContinueLink = () => {
+    if (!sendingLinkRef.current) {
+      setResumeLinkEmail(formData.email || '');
+      setResumeLinkError('');
+      setResumeLinkStatus('idle');
+    }
+    setResumeLinkOpen(true);
+  };
   const setActiveTask = taskIndex => {
     setActiveTasks(previous => ({ ...previous, [currentStep]: taskIndex }));
   };
@@ -642,10 +660,25 @@ export default function Application() {
           <VeteranStep {...stepProps} />
         </GroupedApplicationStep>
       );
-      case 6: return <ReviewStep formData={formData} onBack={goBack} onSubmit={handleSubmit} onNavigate={goFixReviewItem} requiredFields={REQUIRED_FIELDS} />;
+      case 6: return <ReviewStep formData={formData} onBack={goBack} onSubmit={handleSubmit} onNavigate={goFixReviewItem} requiredFields={REQUIRED_APPLICATION_FIELDS} />;
       default: return null;
     }
   };
+
+  if (restoringDraft) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <Header />
+        <main id="main-content" tabIndex={-1} className="brand-container py-10">
+          <div role="status" className="mx-auto flex max-w-6xl items-center gap-3 rounded-lg border border-brand-line bg-white p-5 text-sm text-brand">
+            <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+            Restoring your saved application…
+          </div>
+        </main>
+        <AppFooter />
+      </div>
+    );
+  }
 
   if (submitted) {
     return (
@@ -739,74 +772,48 @@ export default function Application() {
               transition={{ duration: 0.3 }}
               className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-5 py-3"
             >
-              <motion.div animate={{ rotate: [0, 10, 0] }} transition={{ repeat: Infinity, duration: 2 }}>
-                <RotateCcw aria-hidden="true" className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              </motion.div>
+              <RotateCcw aria-hidden="true" className="w-4 h-4 text-blue-600 flex-shrink-0" />
               <p className="text-xs text-blue-700 flex-1">
                 <strong>Your progress has been restored.</strong> Pick up right where you left off.
               </p>
-              <button type="button" onClick={() => setDraftRestored(false)} aria-label="Dismiss restored progress message" className="text-blue-400 hover:text-blue-600 text-lg leading-none transition-colors">×</button>
+              <button type="button" onClick={() => setDraftRestored(false)} aria-label="Dismiss restored progress message" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded text-blue-700 hover:bg-blue-100"><X aria-hidden="true" className="h-4 w-4" /></button>
             </motion.div>
           )}
 
-          {/* Job context banner */}
-          {requisition && currentStep > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-5 py-3 shadow-sm"
-            >
-              <div className="flex-1">
-                <div className="text-xs font-bold text-gray-900">{requisition.title}</div>
-                <div className="text-[11px] text-gray-600">{requisition.department} · {requisition.office || 'Geolabs, Inc.'}</div>
-              </div>
-              {/* Auto-save indicator */}
-              {currentStep > 0 && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <motion.div role="status" aria-live="polite" aria-atomic="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-1.5 text-[10px] text-gray-500">
-                    {saveStatus === 'saving' && <><Loader2 className="w-3 h-3 animate-spin" /> Saving securely…</>}
-                    {saveStatus === 'saved' && <motion.div className="flex items-center gap-1.5" animate={{ scale: [1, 1.08, 1] }} transition={{ duration: 0.3 }}><Cloud className="w-3 h-3 text-green-600" /> {resumeToken ? 'Saved securely' : 'Saved on this device'}</motion.div>}
-                    {saveStatus === 'idle' && <><Cloud className="w-3 h-3 text-green-600" /> {resumeToken ? 'Saved securely' : 'Saved on this device'}</>}
-                  </motion.div>
-                  <button type="button" onClick={() => { setResumeLinkEmail(formData.email || ''); setResumeLinkError(''); setResumeLinkStatus('idle'); setResumeLinkOpen(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-1.5 text-[10px] font-bold text-brand-hover hover:bg-brand/10">
-                    <Mail aria-hidden="true" className="h-3 w-3" /> Continue on another device
-                  </button>
+          {currentStep > 0 && (
+            <div className={requisition
+              ? 'flex flex-col gap-3 rounded-lg border border-brand-line bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'
+              : 'flex justify-end'}>
+              {requisition && (
+                <div className="min-w-0 break-words">
+                  <p className="text-sm font-bold text-brand">{requisition.title}</p>
+                  <p className="text-xs text-brand-muted">{requisition.department} · {requisition.office || 'Geolabs, Inc.'}</p>
                 </div>
               )}
-            </motion.div>
-          )}
-
-          {/* Auto-save indicator when no requisition banner */}
-          {!requisition && currentStep > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex justify-end"
-            >
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <div role="status" aria-live="polite" aria-atomic="true" className="flex items-center gap-1.5 text-[10px] text-gray-500">
-                  {saveStatus === 'saving' && <><Loader2 className="w-3 h-3 animate-spin" /> Saving securely…</>}
-                  {saveStatus === 'saved' && <motion.div className="flex items-center gap-1.5" animate={{ scale: [1, 1.08, 1] }} transition={{ duration: 0.3 }}><Cloud className="w-3 h-3 text-green-600" /> {resumeToken ? 'Saved securely' : 'Saved on this device'}</motion.div>}
-                  {saveStatus === 'idle' && <><Cloud className="w-3 h-3 text-green-600" /> {resumeToken ? 'Saved securely' : 'Saved on this device'}</>}
+              <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${requisition ? 'sm:justify-end' : 'justify-end'}`}>
+                <div role="status" aria-live="polite" aria-atomic="true" className="flex items-center gap-1.5 text-xs text-brand-muted">
+                  {savingRemotely
+                    ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
+                    : <Cloud aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${savedRemotely ? 'text-green-700' : ''}`} />}
+                  {saveMessage}
                 </div>
-                <button type="button" onClick={() => { setResumeLinkEmail(formData.email || ''); setResumeLinkError(''); setResumeLinkStatus('idle'); setResumeLinkOpen(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-1.5 text-[10px] font-bold text-brand-hover hover:bg-brand/10">
-                  <Mail aria-hidden="true" className="h-3 w-3" /> Continue on another device
+                <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand/25 bg-brand-soft px-3 text-left text-xs font-semibold text-brand hover:bg-brand/10">
+                  <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
                 </button>
               </div>
-            </motion.div>
+            </div>
           )}
 
           {fixingFromReview && currentStep !== FINAL_REVIEW_STEP && (
             <div className="flex flex-col gap-2 rounded-lg border border-brand/25 bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-bold text-slate-900">Updating your application</p>
-                <p className="text-[11px] text-slate-600">Your progress is saved. Return to the final review whenever you’re ready.</p>
+                <p className="text-xs text-brand-muted">Return to the final review whenever you’re ready.</p>
               </div>
               <button
                 type="button"
                 onClick={returnToReview}
-                className="flex-shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover"
+                className="min-h-11 flex-shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover"
               >
                 Return to final review
               </button>
@@ -825,7 +832,7 @@ export default function Application() {
               >
                 <Stepper
                   currentStep={currentStep}
-                  completedSteps={completedSteps}
+                  progress={applicationProgress}
                   onStepClick={goToStep}
                   activeTask={activeTask}
                   onTaskClick={setActiveTask}
@@ -833,7 +840,7 @@ export default function Application() {
                 />
               </motion.div>
             )}
-            <div className="px-5 sm:px-8 lg:px-10 py-8 sm:py-10">
+            <div className="px-5 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
               <StepShell stepKey={`${currentStep}-${activeTask}`}>
                 {renderStep()}
               </StepShell>
@@ -851,7 +858,7 @@ export default function Application() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-hover">Save and continue later</p>
                 <h2 id="continue-link-title" className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">Email me a private link</h2>
               </div>
-              <button type="button" onClick={() => setResumeLinkOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close"><X aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setResumeLinkOpen(false)} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-brand-muted hover:bg-brand-soft hover:text-brand" aria-label="Close"><X aria-hidden="true" className="h-4 w-4" /></button>
             </div>
             {resumeLinkStatus === 'sent' ? (
               <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -862,15 +869,15 @@ export default function Application() {
                 <button type="button" data-continue-done onClick={() => setResumeLinkOpen(false)} className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">Done</button>
               </div>
             ) : (
-              <>
+              <form noValidate onSubmit={event => { event.preventDefault(); void emailContinueLink(); }}>
                 <p className="mt-3 text-xs leading-relaxed text-slate-600">We’ll securely save your current progress and email a private link that expires in 30 days. Do not forward the email—anyone with the link can access your saved application.</p>
                 <label htmlFor="continue-email" className="mt-5 block text-[11px] font-bold uppercase tracking-[0.1em] text-slate-700">Email address</label>
                 <input id="continue-email" type="email" value={resumeLinkEmail} onChange={event => setResumeLinkEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950 focus:border-brand focus:ring-brand/25" />
                 {resumeLinkError && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{resumeLinkError}</p>}
-                <button type="button" onClick={emailContinueLink} disabled={resumeLinkStatus === 'sending'} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-lg shadow-black/10 hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">
+                <button type="submit" disabled={resumeLinkStatus === 'sending'} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-lg shadow-black/10 hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">
                   {resumeLinkStatus === 'sending' ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending private link…</> : <><Mail className="h-4 w-4" /> Email my link</>}
                 </button>
-              </>
+              </form>
             )}
           </div>
         </div>

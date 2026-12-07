@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
 
 const STEPS = [
@@ -20,31 +20,45 @@ export const APPLICATION_STAGE_TASKS = {
   6: ['Review & submit'],
 };
 
+export function clampApplicationTask(step, value) {
+  const max = (APPLICATION_STAGE_TASKS[step]?.length || 1) - 1;
+  return Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
+}
+
 export default function Stepper({
   currentStep,
-  completedSteps,
+  progress,
   onStepClick,
   activeTask = 0,
   onTaskClick,
   reviewHasBlockers = false,
 }) {
-  const progressPercent = Math.round((currentStep / (STEPS.length - 1)) * 100);
+  const { requiredTasks, completeTasks } = progress;
+  const progressPercent = Math.round(completeTasks.length / requiredTasks.length * 100);
   const currentTasks = APPLICATION_STAGE_TASKS[currentStep] || [];
+  const sectionNav = useRef(null);
+
+  useLayoutEffect(() => {
+    const rail = sectionNav.current;
+    const active = rail?.querySelector('[aria-current="step"]');
+    if (!active) return;
+    const area = rail.getBoundingClientRect();
+    const target = active.getBoundingClientRect();
+    if (target.left < area.left + 4) rail.scrollLeft -= area.left + 4 - target.left;
+    if (target.right > area.right - 4) rail.scrollLeft += target.right - area.right + 4;
+  }, [currentStep]);
 
   return (
     <nav className="space-y-4" aria-label="Application progress">
       <div>
-        <div className="mb-2.5 flex items-end justify-between gap-4">
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-muted">
-              Application progress
-            </p>
-            <p className="mt-1 text-sm font-bold text-brand-hover">{STEPS[currentStep]}</p>
+            <p className="text-sm font-bold text-brand">{STEPS[currentStep]}</p>
           </div>
           <span className={`text-xs font-semibold tabular-nums ${currentStep === STEPS.length - 1 && reviewHasBlockers ? 'text-amber-700' : 'text-slate-500'}`}>
             {currentStep === STEPS.length - 1
               ? (reviewHasBlockers ? 'Needs attention' : 'Ready to submit')
-              : `${progressPercent}% through application`}
+              : `Section ${currentStep + 1} of ${STEPS.length}`}
           </span>
         </div>
         <div
@@ -54,25 +68,27 @@ export default function Stepper({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progressPercent}
-          aria-valuetext={currentStep === STEPS.length - 1 && reviewHasBlockers ? 'Review needs attention' : `${progressPercent}% through application`}
+          aria-valuetext={`${completeTasks.length} of ${requiredTasks.length} required tasks complete`}
         >
           <div
-            className="h-full rounded-full bg-brand-accent transition-[color,background-color,border-color,box-shadow,transform] duration-500"
+            className="h-full rounded-full bg-brand-accent"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto pb-1">
+      <div ref={sectionNav} className="flex gap-1 overflow-x-auto px-1 py-1">
         {STEPS.map((label, stepIndex) => {
           const isActive = stepIndex === currentStep;
-          const isCompleted = completedSteps.includes(stepIndex) || stepIndex < currentStep;
+          const requiredCount = requiredTasks.filter(task => task.step === stepIndex).length;
+          const isCompleted = requiredCount > 0 && completeTasks.filter(task => task.step === stepIndex).length === requiredCount;
           return (
             <button
               key={label}
               type="button"
               onClick={() => onStepClick(stepIndex)}
               aria-current={isActive ? 'step' : undefined}
+              aria-description={isCompleted ? 'Required items complete' : undefined}
               className={`flex min-h-11 flex-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${
                 isActive
                   ? 'bg-brand-accent text-brand'
@@ -93,21 +109,24 @@ export default function Stepper({
       </div>
 
       {currentTasks.length > 1 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-muted">
-            Tasks in this section
+        <div className="border-t border-brand-line pt-3">
+          <p className="mb-2 text-xs font-semibold text-brand-muted">
+            In this section
           </p>
           <div className="flex flex-wrap gap-2">
-            {currentTasks.map((task, taskIndex) => (
+            {currentTasks.map((task, taskIndex) => {
+              const isCompleted = completeTasks.some(item => item.step === currentStep && item.task === taskIndex);
+              return (
               <button
                 key={task}
                 type="button"
                 onClick={() => onTaskClick?.(taskIndex)}
                 aria-current={taskIndex === activeTask ? 'step' : undefined}
+                aria-description={isCompleted ? 'Required items complete' : undefined}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
                   taskIndex === activeTask
                     ? 'border-brand-accent bg-brand-accent text-brand shadow-sm'
-                    : taskIndex < activeTask
+                    : isCompleted
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand/40 hover:bg-brand-soft hover:text-brand-hover'
                 }`}
@@ -115,7 +134,7 @@ export default function Stepper({
                 <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold shadow-sm ${
                   taskIndex === activeTask
                     ? 'bg-white/50 text-brand'
-                    : taskIndex < activeTask
+                    : isCompleted
                       ? 'bg-emerald-100 text-emerald-700'
                       : 'bg-white text-brand'
                 }`}>
@@ -123,7 +142,8 @@ export default function Stepper({
                 </span>
                 {task}
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

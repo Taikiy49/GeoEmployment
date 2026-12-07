@@ -148,7 +148,9 @@ try {
   await read().waitFor();
   await page.evaluate((index) => window.__speechHarness.finish(index), navigationIndex);
   assert.equal(await spokenCount(), navigationIndex + 1, 'Navigation must cancel the old section.');
-  assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '17');
+  assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '0', 'Starting the application does not complete any required tasks.');
+  assert.match(await page.getByRole('progressbar').getAttribute('aria-valuetext'), /^0 of \d+ required tasks complete$/);
+  await page.getByText('Section 2 of 7', { exact: true }).waitFor();
 
   await page.getByRole('button', { name: /^2 Position$/ }).click();
   await auditCurrentSection(page, 'Application Information');

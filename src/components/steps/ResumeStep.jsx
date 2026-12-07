@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Upload, FileText, CheckCircle2, AlertCircle, Loader2, Sparkles, ShieldCheck, X } from 'lucide-react';
 import FormSection from '../app/FormSection';
 import NavigationButtons from '../app/NavigationButtons';
@@ -13,94 +13,161 @@ const ACCEPTED_TYPES = [
   'text/plain',
 ];
 
+const sameAttachment = (left, right) => left === right || (
+  Boolean(left && right)
+  && left.filename === right.filename
+  && left.type === right.type
+  && left.content === right.content
+);
+
 export default function ResumeStep({ formData, setFormData, onNext, onBack, resumeStorageKey }) {
-  const [file, setFile] = useState(null);
+  const inputRef = useRef(null);
+  const pickerRef = useRef(null);
+  const attachingRef = useRef(false);
+  const analysisRef = useRef(null);
+  const analyzedAttachmentRef = useRef(null);
+  const restorePickerFocusRef = useRef(false);
+  const attachment = formData.resumeAttachment;
+  const previousAttachmentRef = useRef(attachment);
   const [dragOver, setDragOver] = useState(false);
-  // If resume was already uploaded (persisted in formData), start in success state
-  const [status, setStatus] = useState(formData.resumeFileUrl ? 'success' : 'idle');
+  const [isAttaching, setIsAttaching] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [parseStatus, setParseStatus] = useState(formData.resumeAutoFillTimestamp ? 'applied' : 'idle');
   const [parseError, setParseError] = useState('');
   const [parsedResume, setParsedResume] = useState(null);
+  const hasResume = Boolean(formData.resumeFileUrl);
+  const isAttached = !isAttaching && Boolean(attachment?.content);
+  const chooseLabel = hasResume ? 'Choose a different resume' : 'Choose resume file';
+
+  const resetAnalysis = useCallback(() => {
+    analysisRef.current?.abort();
+    analysisRef.current = null;
+    analyzedAttachmentRef.current = null;
+    setParsedResume(null);
+    setParseStatus('idle');
+    setParseError('');
+  }, []);
 
   useEffect(() => {
-    if (formData.resumeFileUrl && formData.resumeAttachment) {
-      setStatus('success');
-    } else if (!formData.resumeFileUrl && !file) {
-      setStatus('idle');
+    if (previousAttachmentRef.current && !sameAttachment(previousAttachmentRef.current, attachment)) {
+      resetAnalysis();
     }
-  }, [file, formData.resumeAttachment, formData.resumeFileUrl]);
+    previousAttachmentRef.current = attachment;
+  }, [attachment, resetAnalysis]);
+
+  useEffect(() => () => analysisRef.current?.abort(), []);
+
+  useEffect(() => {
+    if (!hasResume && restorePickerFocusRef.current) {
+      restorePickerFocusRef.current = false;
+      pickerRef.current?.focus();
+    }
+  }, [hasResume]);
 
   const handleFile = useCallback(async (f) => {
-    if (!f) return;
+    if (!f || attachingRef.current) return;
     if (!ACCEPTED_TYPES.includes(f.type) && !f.name.match(/\.(pdf|doc|docx|txt)$/i)) {
       setErrorMsg('Unsupported file type. Please upload PDF, DOC, DOCX, or TXT.');
-      setStatus('error');
+      return;
+    }
+    if (!f.size) {
+      setErrorMsg('This file is empty. Please choose a resume with content.');
       return;
     }
     if (f.size > MAX_RESUME_BYTES) {
       setErrorMsg(RESUME_SIZE_ERROR);
-      setStatus('error');
       return;
     }
-    setFile(f);
-    setStatus('uploading');
+    attachingRef.current = true;
+    setIsAttaching(true);
     setErrorMsg('');
-    setParsedResume(null);
-    setParseStatus('idle');
-    setParseError('');
+    resetAnalysis();
 
     try {
-      await saveResumeFile(resumeStorageKey, f);
       const content = await blobToBase64(f);
+      await saveResumeFile(resumeStorageKey, f);
       setFormData(prev => ({
         ...prev,
         resumeFileUrl: `attached:${f.name}`,
         resumeFileName: f.name,
         resumeFileSize: f.size,
+        // Prior autofilled answers stay intact, but the new file has not been analyzed.
+        resumeAutoFillTimestamp: '',
+        resumeAutoFillModel: '',
+        resumeAutoFillFields: 0,
         resumeAttachment: {
           filename: f.name,
           content,
           type: f.type || 'application/octet-stream',
         },
       }));
-      setStatus('success');
-    } catch (error) {
-      setErrorMsg(error.message || 'Failed to attach resume.');
-      setStatus('error');
+    } catch {
+      setErrorMsg('Could not attach this resume. Please try again or choose another file.');
+    } finally {
+      attachingRef.current = false;
+      setIsAttaching(false);
     }
-  }, [resumeStorageKey, setFormData]);
+  }, [resetAnalysis, resumeStorageKey, setFormData]);
 
   const analyzeResume = async () => {
-    const attachment = formData.resumeAttachment;
-    if (!attachment) {
+    if (attachingRef.current || analysisRef.current) return;
+    if (!attachment?.content) {
       setParseError('Your saved resume could not be opened. Please attach it again.');
       setParseStatus('error');
       return;
     }
+    const controller = new AbortController();
+    analysisRef.current = controller;
+    analyzedAttachmentRef.current = attachment;
     setParseStatus('analyzing');
     setParseError('');
     try {
       const response = await fetch('/api/parse-resume', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ resumeAttachment: attachment }),
       });
       const result = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(result.error || 'Resume analysis failed.');
       if (!countResumeValues(result.data)) throw new Error('We could not find application details in this resume. You can continue manually.');
       setParsedResume(result);
       setParseStatus('preview');
     } catch (error) {
+      if (controller.signal.aborted) return;
       setParseError(error.message || 'We could not analyze this resume. You can continue manually.');
       setParseStatus('error');
+    } finally {
+      if (analysisRef.current === controller) analysisRef.current = null;
     }
   };
 
   const applyAutofill = () => {
-    if (!parsedResume?.data) return;
-    setFormData(previous => mergeResumeAutofill(previous, parsedResume.data, parsedResume));
+    const analyzed = analyzedAttachmentRef.current;
+    if (!parsedResume?.data || !sameAttachment(attachment, analyzed)) return;
+    setFormData(previous => sameAttachment(previous.resumeAttachment, analyzed)
+      ? mergeResumeAutofill(previous, parsedResume.data, parsedResume)
+      : previous);
     setParseStatus('applied');
+  };
+
+  const removeResume = () => {
+    if (attachingRef.current) return;
+    resetAnalysis();
+    setErrorMsg('');
+    restorePickerFocusRef.current = true;
+    deleteResumeFile(resumeStorageKey).catch(() => {});
+    setFormData(prev => ({
+      ...prev,
+      resumeFileUrl: '',
+      resumeFileName: '',
+      resumeFileSize: 0,
+      resumeAttachment: null,
+      resumeAutoFillTimestamp: '',
+      resumeAutoFillModel: '',
+      resumeAutoFillFields: 0,
+    }));
   };
 
   const handleDrop = useCallback((e) => {
@@ -124,13 +191,14 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
             relative border-2 border-dashed rounded-xl p-4 text-center transition-[color,background-color,border-color,box-shadow,transform]
             ${dragOver
               ? 'border-brand bg-brand-soft'
-              : file
+              : isAttached
                 ? 'border-success bg-success-soft'
-                : 'border-[#cbd5e1] bg-[#f8fafc] hover:border-brand hover:bg-[#FBF5F0]'
+                : 'border-brand-line bg-brand-soft hover:border-brand-focus'
             }
           `}
         >
           <input
+            ref={inputRef}
             id="resume-input"
             type="file"
             aria-label="Upload resume"
@@ -143,93 +211,74 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
             }}
           />
           <button
+            ref={pickerRef}
             type="button"
-            aria-label={file || formData.resumeFileUrl ? 'Choose a different resume' : 'Choose resume file'}
-            onClick={() => document.getElementById('resume-input')?.click()}
-            disabled={status === 'uploading'}
-            className="absolute inset-0 rounded-xl cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:cursor-wait"
+            aria-label={chooseLabel}
+            onClick={() => inputRef.current?.click()}
+            disabled={isAttaching}
+            className="absolute inset-0 rounded-xl cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-focus disabled:cursor-wait"
           />
           <div className="relative pointer-events-none">
-          {file || formData.resumeFileUrl ? (
-            <div className="flex items-center justify-center gap-3">
-              <FileText className={`w-8 h-8 ${status === 'success' ? 'text-success' : 'text-brand'}`} />
-              <div className="text-left">
-                <p className="text-sm font-medium text-brand">{file ? file.name : formData.resumeFileName || 'Resume uploaded'}</p>
-                <p className="text-[10px] text-brand-muted">
-                  {file
-                    ? `${(file.size / 1024).toFixed(1)} KB`
-                    : formData.resumeFileSize
-                      ? `${(formData.resumeFileSize / 1024).toFixed(1)} KB · Saved with your draft`
-                      : 'Saved with your draft'}
-                </p>
+            {hasResume ? (
+              <div className="flex items-center justify-center gap-2 sm:gap-3">
+                <FileText aria-hidden="true" className="h-7 w-7 shrink-0 text-brand-muted" />
+                <div className="min-w-0 text-left">
+                  <p className="text-sm font-medium text-brand [overflow-wrap:anywhere]">{formData.resumeFileName || 'Resume uploaded'}</p>
+                  {formData.resumeFileSize > 0 && (
+                    <p className="mt-0.5 text-xs text-brand-muted">
+                      {formData.resumeFileSize < 1024 ? 'Less than 1 KB' : `${(formData.resumeFileSize / 1024).toFixed(1)} KB`}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove resume"
+                  onClick={removeResume}
+                  disabled={isAttaching}
+                  className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-brand-muted hover:bg-brand-soft hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-focus disabled:opacity-50"
+                >
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label="Remove resume"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setFile(null);
-                  setStatus('idle');
-                  setParsedResume(null);
-                  setParseStatus('idle');
-                  setParseError('');
-                  deleteResumeFile(resumeStorageKey).catch(() => {});
-                  setFormData(prev => ({
-                    ...prev,
-                    resumeFileUrl: '',
-                    resumeFileName: '',
-                    resumeFileSize: 0,
-                    resumeAttachment: null,
-                  }));
-                }}
-                className="pointer-events-auto ml-2 p-1 rounded-full hover:bg-brand-soft"
-              >
-                <X className="w-4 h-4 text-brand-muted" />
-              </button>
-            </div>
-          ) : (
-            <>
-              <Upload className="w-10 h-10 text-brand-muted mx-auto mb-3" />
-              <p className="text-sm font-medium text-brand">
-                Drag & drop your resume here
-              </p>
-              <p className="text-xs text-brand-muted mt-1">
-                PDF, DOC, DOCX, TXT · Max 2 MB
-              </p>
-            </>
-          )}
-          <span aria-hidden="true" className="inline-block mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
-            {file || formData.resumeFileUrl ? 'Choose a different resume' : 'Choose resume file'}
-          </span>
+            ) : (
+              <>
+                <Upload aria-hidden="true" className="mx-auto mb-3 h-10 w-10 text-brand-muted" />
+                <p className="text-sm font-medium text-brand">Drag & drop your resume here</p>
+                <p className="mt-1 text-xs text-brand-muted">PDF, DOC, DOCX, TXT · Max 2 MB</p>
+              </>
+            )}
+            <span aria-hidden="true" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-line bg-white px-4 py-2 text-sm font-semibold text-brand">
+              {chooseLabel}
+            </span>
           </div>
         </div>
 
-        {status === 'uploading' && (
-          <div className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-brand-hover">
-            <Loader2 className="h-4 w-4 animate-spin" />
+        {isAttaching && (
+          <div role="status" className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-brand-hover">
+            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
             Attaching and saving your resume…
           </div>
         )}
 
         {/* Status messages */}
-        {status === 'error' && (
-          <div className="mt-4 flex items-start gap-2 p-4 rounded-lg bg-red-50 border border-red-200">
-            <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+        {errorMsg && (
+          <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4">
+            <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
             <p className="text-xs text-red-700">{errorMsg}</p>
           </div>
         )}
 
-        {status === 'success' && (
-          <div className="mt-4 flex items-start gap-2 p-4 rounded-lg bg-emerald-50 border border-emerald-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+        {isAttached && (
+          <div role="status" className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <p className="text-xs text-emerald-800">
               Resume attached and ready to send with your application.
             </p>
           </div>
         )}
 
-        {status === 'success' && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-brand/25 bg-gradient-to-br from-[#fffaf6] to-white">
+        {isAttached && (
+          <div className="mt-5 overflow-hidden rounded-xl border border-brand-line bg-white">
             <div className="p-4 sm:p-5">
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm">
@@ -248,7 +297,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                   <button
                     type="button"
                     onClick={analyzeResume}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-hover px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#743d1b] sm:w-auto"
+                    className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover sm:w-auto"
                   >
                     <Sparkles className="h-4 w-4" />
                     Autofill from this resume
@@ -261,8 +310,8 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
               )}
 
               {parseStatus === 'analyzing' && (
-                <div className="mt-4 flex items-center gap-3 rounded-lg border border-brand/20 bg-white p-3 text-xs font-medium text-brand-hover">
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                <div role="status" className="mt-4 flex items-center gap-3 rounded-lg border border-brand-line bg-brand-soft p-3 text-sm font-medium text-brand">
+                  <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
                   Reading your resume and organizing application details…
                 </div>
               )}
@@ -298,15 +347,15 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                     <button
                       type="button"
                       onClick={applyAutofill}
-                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-hover px-4 py-2.5 text-xs font-bold text-white hover:bg-[#743d1b]"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Apply resume details
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setParsedResume(null); setParseStatus('idle'); }}
-                      className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      onClick={resetAnalysis}
+                      className="min-h-11 rounded-lg border border-brand-line px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-soft"
                     >
                       Not now
                     </button>
@@ -326,11 +375,11 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
 
               {parseStatus === 'error' && (
                 <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                    <p className="text-xs text-red-700">{parseError}</p>
+                  <div role="alert" className="flex items-start gap-2">
+                    <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                    <p className="text-sm text-red-700">{parseError}</p>
                   </div>
-                  <button type="button" onClick={analyzeResume} className="mt-2 text-[11px] font-bold text-red-700 underline underline-offset-2">Try again</button>
+                  <button type="button" onClick={analyzeResume} className="mt-1 min-h-11 px-1 text-sm font-semibold text-red-700 underline underline-offset-4 hover:text-red-900">Try again</button>
                 </div>
               )}
             </div>

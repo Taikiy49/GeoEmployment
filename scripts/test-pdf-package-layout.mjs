@@ -18,6 +18,7 @@ const application = {
   applicationData: {
     firstName: 'Package', lastName: 'Test', email: 'package-test@example.com',
     applicationDate: '2026-08-10', positionAppliedFor: 'Engineering Technician or Trainee (Field)',
+    highestEducationLevel: 'bachelor',
     employment: [{ company: 'Example Company', position: 'Technician', dateFrom: '2025-01', duties: 'Tested equipment and documented results.' }],
     education: [{ institution: 'Example University', degree: 'B.S.', field: 'Engineering', yearCompleted: '2025' }],
     references: [{ name: 'Example Reference', title: 'Project Manager', company: 'Example Company', phone: '(808) 555-0100' }],
@@ -49,6 +50,7 @@ assert.doesNotMatch(mainText, /eeo voluntary self-identification|voluntary self-
 assert.doesNotMatch(mainText, /application contents|open this document in microsoft word|draft record/i);
 assert.doesNotMatch(mainText, /application source|resume storage reference|resume processing timestamp|signature method|record status|application record/i);
 assert.doesNotMatch(mainText, /education 2|education 3/i, 'Blank education entries must not print.');
+assert.match(mainText, /highest level of education completed\s+bachelor['’]s degree/i, 'Print the same readable education label applicants see on the form.');
 assert.match(mainText, /certain family court matters will not be considered/i);
 assert.match(mainText, /any specimen obtained by the physician/i);
 assert.match(mainText, /original documents establishing your identity and authorization to work/i);

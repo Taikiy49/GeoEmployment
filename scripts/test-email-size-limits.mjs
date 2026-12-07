@@ -29,6 +29,7 @@ globalThis.fetch = async (url, options) => {
 };
 const attachment = size => ({ filename: 'boundary.txt', type: 'text/plain', content: Buffer.alloc(size, 'a').toString('base64') });
 const form = {
+  applicationDate: '2026-09-13',
   firstName: 'Boundary', lastName: 'TEST', email: 'boundary@example.com', address: '123 Test Street', city: 'Waipahu', state: 'HI', zip: '96797',
   positionAppliedFor: 'General Application', preferredLocation: 'Waipahu, HI', highestEducationLevel: 'high-school',
   certifyInitials: 'BT', medInitials: 'BT', fcrInitials: 'BT',

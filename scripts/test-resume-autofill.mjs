@@ -45,6 +45,24 @@ assert.equal(merged.eeoGender, 'Must remain untouched');
 assert.equal(merged.resumeAutoFillModel, 'test-model');
 assert.ok(countResumeValues(parsed.data) > 10);
 
+const manualEducation = [
+  { institution: 'First school', degree: 'Manual degree' },
+  { institution: 'Second school' },
+  { institution: 'Third school' },
+  { institution: 'Fourth school', degree: 'Manual certificate' },
+];
+const withAdditionalEducation = mergeResumeAutofill({ ...INITIAL_FORM_DATA, education: manualEducation }, {
+  education: [
+    { institution: 'First school', degree: 'Do not overwrite', field: 'Added field of study' },
+    { institution: 'Fourth school', yearCompleted: '2024' },
+    { institution: 'Extracted school without space' },
+  ],
+});
+assert.equal(withAdditionalEducation.education.length, 4, 'Autofill must preserve all manually added entries.');
+assert.deepEqual(withAdditionalEducation.education[0], { ...manualEducation[0], field: 'Added field of study' });
+assert.deepEqual(withAdditionalEducation.education[3], { ...manualEducation[3], yearCompleted: '2024' });
+assert.equal(manualEducation[3].yearCompleted, undefined, 'Autofill must not mutate the prior form state.');
+
 const vianneSkills = normalizeSkillCategories({
   skillsTechnical: 'Onshape, Solidworks, soldering, circuit assembly, data analysis, Microsoft Office',
   computerSkills: 'Onshape, Solidworks, data analysis, Microsoft Office',

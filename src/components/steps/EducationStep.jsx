@@ -3,19 +3,7 @@ import { GraduationCap, Plus, Trash2 } from 'lucide-react';
 import FormSection from '../app/FormSection';
 import FormField from '../app/FormField';
 import NavigationButtons from '../app/NavigationButtons';
-
-const EDUCATION_LEVELS = [
-  ['less-than-high-school', 'Less than high school diploma'],
-  ['high-school', 'High school diploma or GED'],
-  ['some-college', 'Some college, no degree'],
-  ['associate', 'Associate’s degree'],
-  ['bachelor', 'Bachelor’s degree'],
-  ['master', 'Master’s degree'],
-  ['professional', 'Professional degree'],
-  ['doctorate', 'Doctorate'],
-  ['trade-vocational', 'Trade, technical, or vocational program'],
-  ['other', 'Other'],
-].map(([value, label]) => ({ value, label }));
+import { EDUCATION_LEVELS } from '@/lib/educationOptions';
 
 export default function EducationStep({ formData, setFormData, onNext, onBack }) {
   const id = useId();

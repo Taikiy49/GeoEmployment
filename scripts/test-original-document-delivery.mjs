@@ -13,6 +13,7 @@ const { buildHrEmail, createSubmissionHandler, sendEmail, MAX_GRAPH_MESSAGE_BYTE
 const { extractPageTexts } = await import('../api/split-compliance-pdfs.js');
 const { MAX_RESUME_BYTES } = await import('../src/lib/resumeLimits.js');
 const data = {
+  applicationDate: '2026-11-22',
   firstName: 'TEST', lastName: 'Pipeline', email: 'pipeline@example.invalid',
   address: '123 Synthetic Street', city: 'Waipahu', state: 'HI', zip: '96797',
   positionAppliedFor: 'General Application', preferredLocation: 'Waipahu, HI', highestEducationLevel: 'high-school',

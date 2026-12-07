@@ -36,6 +36,7 @@ import {
   VETERAN_INTRO_PARAGRAPHS,
   WORK_ELIGIBILITY_TEXT,
 } from '../src/lib/legalTexts.js';
+import { getEducationLevelLabel } from '../src/lib/educationOptions.js';
 
 const NAVY = '111923';
 const BRONZE = 'A65F2A';
@@ -397,7 +398,7 @@ export async function buildApplicationDocx(application, options = {}) {
 
   children.push(sectionHeading('4. Education'));
   children.push(responseTable([
-    ['Highest Level of Education Completed', data.highestEducationLevel],
+    ['Highest Level of Education Completed', getEducationLevelLabel(data.highestEducationLevel)],
     ['Additional Education', data.educationAdditional],
   ]));
   const education = (Array.isArray(data.education) ? data.education : []).filter(hasEnteredValue);

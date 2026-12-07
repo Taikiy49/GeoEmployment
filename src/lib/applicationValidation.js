@@ -1,4 +1,7 @@
+import { REQUIRED_APPLICATION_FIELDS, isValidApplicationDate } from '../../shared/application-validation.js';
+
 const FIELD_DESTINATIONS = {
+  applicationDate: { step: 1, task: 1, section: 'Position information' },
   positionAppliedFor: { step: 1, task: 1, section: 'Position information' },
   preferredLocation: { step: 1, task: 1, section: 'Position information' },
   firstName: { step: 1, task: 2, section: 'Personal information' },
@@ -15,17 +18,27 @@ const FIELD_DESTINATIONS = {
 };
 
 const issue = (key, label, destination) => ({ key, label, ...destination });
+const certification = { step: 3, task: 3, section: 'Employment certification' };
+const drugPolicy = { step: 4, task: 0, section: 'Drug policy agreement' };
+const requiredTasks = [...new Map([
+  ...REQUIRED_APPLICATION_FIELDS.map(([key]) => FIELD_DESTINATIONS[key]), certification, drugPolicy,
+].map(task => [`${task.step}:${task.task}`, task])).values()];
 
-export function getSubmissionIssues(formData, requiredFields = []) {
+export function getApplicationProgress(issues) {
+  const completeTasks = requiredTasks.filter(task => !issues.some(issue => issue.step === task.step && issue.task === task.task));
+  return { requiredTasks, completeTasks };
+}
+
+export function getSubmissionIssues(formData, requiredFields = REQUIRED_APPLICATION_FIELDS) {
   const issues = requiredFields
-    .filter(([key]) => !String(formData[key] || '').trim())
+    .filter(([key]) => typeof formData[key] !== 'string' || !formData[key].trim())
     .map(([key, label]) => issue(
       key,
       label,
       FIELD_DESTINATIONS[key] || { step: 1, task: 2, section: 'Personal information' },
     ));
 
-  if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+  if (typeof formData.email === 'string' && formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
     issues.push(issue('emailFormat', 'Enter a complete email address, such as name@example.com', {
       step: 1,
       task: 2,
@@ -33,20 +46,21 @@ export function getSubmissionIssues(formData, requiredFields = []) {
     }));
   }
 
-  if (!formData.certificationAgreed || !formData.certificationSignature?.trim() || !formData.certificationDate) {
-    issues.push(issue('employmentCertification', 'Sign, date, and accept the Employment Certification', {
-      step: 3,
-      task: 3,
-      section: 'Employment certification',
-    }));
+  if (formData.applicationDate && !isValidApplicationDate(formData.applicationDate)) {
+    issues.push(issue('applicationDateFormat', 'Enter a valid date of application', FIELD_DESTINATIONS.applicationDate));
   }
-
-  if (!formData.drugTestAgreed || !formData.drugTestSignature?.trim() || !formData.drugTestDate) {
-    issues.push(issue('drugAgreement', 'Sign, date, and accept the Alcohol & Drug Testing agreement', {
-      step: 4,
-      task: 0,
-      section: 'Drug policy agreement',
-    }));
+  const signed = (agreed, signature, date) => agreed === true && typeof signature === 'string'
+    && Boolean(signature.trim()) && isValidApplicationDate(date);
+  if (!signed(formData.certificationAgreed, formData.certificationSignature, formData.certificationDate)) {
+    issues.push(issue('employmentCertification', 'Sign, date, and accept the Employment Certification', certification));
+  }
+  if (!signed(formData.drugTestAgreed, formData.drugTestSignature, formData.drugTestDate)) {
+    issues.push(issue('drugAgreement', 'Sign, date, and accept the Alcohol & Drug Testing agreement', drugPolicy));
+  }
+  for (const [key, label, task] of [['eeoDate', 'EEO survey', 0], ['vetDate', 'Veteran status', 1]]) {
+    if (formData[key] && !isValidApplicationDate(formData[key])) {
+      issues.push(issue(key, `Enter a valid date for ${label}, or leave it blank`, { step: 5, task, section: label }));
+    }
   }
 
   return issues;

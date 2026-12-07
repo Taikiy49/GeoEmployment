@@ -40,3 +40,4 @@ jobs:
           PDF_FONT_DIR="$RUNNER_TEMP/geolabs-arial" npm run test:original-forms
           PDF_FONT_DIR="$RUNNER_TEMP/geolabs-arial" LIBREOFFICE_BIN=/usr/bin/libreoffice npm run test:original-delivery
           LIBREOFFICE_BIN=/usr/bin/libreoffice npm run test:pdf-package
+          PDF_FONT_DIR="$RUNNER_TEMP/geolabs-arial" LIBREOFFICE_BIN=/usr/bin/libreoffice npm run test:applicant-end-to-end

@@ -1,17 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { MAX_RESUME_BYTES, RESUME_SIZE_ERROR } from '../src/lib/resumeLimits.js';
 import { APPLICATION_DOCUMENTS } from '../shared/application-documents.js';
+import { REQUIRED_APPLICATION_FIELDS, isValidApplicationDate } from '../shared/application-validation.js';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const requiredFields = [
-  ['firstName', 'First name'], ['lastName', 'Last name'], ['email', 'Email address'],
-  ['address', 'Street address'], ['city', 'City'], ['state', 'State'], ['zip', 'ZIP code'],
-  ['positionAppliedFor', 'Position applied for'], ['preferredLocation', 'Preferred office location'],
-  ['certifyInitials', 'Reference authorization initials'], ['medInitials', 'Medical-policy acknowledgment initials'],
-  ['fcrInitials', 'FCRA disclosure initials'], ['highestEducationLevel', 'Highest education level'],
-];
-const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const canonicalJson = value => JSON.stringify(value, (_key, item) => isObject(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 const SELF_ID_FIELDS = { eeoGender: 'gender', eeoRace: 'race', veteranStatus: 'veteranStatus' };
@@ -32,7 +24,7 @@ function validateDocumentResponse(field, value) {
     throw new Error(`Invalid ${field.label} response.`);
   }
   if (!value.trim()) return;
-  if (field.type === 'date' && !validDate(value)) throw new Error(`Enter a valid date for ${field.label}.`);
+  if (field.type === 'date' && !isValidApplicationDate(value)) throw new Error(`Enter a valid date for ${field.label}.`);
   if (field.type === 'radio'
       && !field.options.some(option => option.value === value)
       && !(LEGACY_SELF_ID_VALUES[field.key] || []).includes(value)) {
@@ -56,12 +48,13 @@ export function normalizeSubmission(body) {
     throw new Error('A completed application is required.');
   }
   const data = { ...body.applicationData };
-  const missing = requiredFields.filter(([key]) => typeof data[key] !== 'string' || !data[key].trim()).map(([, label]) => label);
+  const missing = REQUIRED_APPLICATION_FIELDS.filter(([key]) => typeof data[key] !== 'string' || !data[key].trim()).map(([, label]) => label);
   for (const [prefix, label] of [['certification', 'Employment Certification'], ['drugTest', 'Alcohol & Drug Testing agreement']]) {
     if (data[`${prefix}Agreed`] !== true || typeof data[`${prefix}Signature`] !== 'string'
-      || !data[`${prefix}Signature`].trim() || !validDate(data[`${prefix}Date`])) missing.push(`Sign, date, and accept the ${label}`);
+      || !data[`${prefix}Signature`].trim() || !isValidApplicationDate(data[`${prefix}Date`])) missing.push(`Sign, date, and accept the ${label}`);
   }
   if (missing.length) throw new Error(`Complete these required items before submitting: ${missing.join('; ')}.`);
+  if (!isValidApplicationDate(data.applicationDate)) throw new Error('Enter a valid date of application.');
   validateDocumentResponses(data, body.eeoData);
   data.email = data.email.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('Enter a valid email address.');

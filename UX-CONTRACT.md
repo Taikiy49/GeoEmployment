@@ -27,9 +27,13 @@ StepShell immediately replaces keyed tasks and moves focus/scroll once after mou
 
 Original forms follow the same application section/task navigation as the rest of the form. The PDF editor does not duplicate these controls or add a separate clear-selection footer.
 
+Section numbering shows the applicant's location, not the amount completed. Completion is based on the same required-task checks as Review. Navigation never marks an unanswered task complete. Optional self-ID may be skipped; dates that applicants choose to enter must be valid.
+
 Public routes remain independent of administrator session lookup; protected routes wait and fail closed. Internal home/confirmation-return links use client-side routing. Job loading ignores unmounted responses and times out safely. Original search and filter appearance/behavior is restored.
 
 Continue-link dialog preserves focus trap, Escape, focus restoration, inert background, scroll lock, bounded height and errors. No actual message is reported sent until confirmed by the API. Autosave does not imply server storage without a secure draft.
+
+Local and cross-device save statuses are distinct. Reopening a private link waits for restore before autosaving. An explicitly removed résumé stays removed across refresh and cross-device restore; replacement compares the bytes, not just the name and length.
 
 Submission retains existing validation, busy/duplicate prevention, stable retry ID and recovery. Successful submission focuses confirmation and clears only the submitted draft. Résumé uploads retain keyboard selection and full attachment content. Long duties remain complete and scrollable.
 

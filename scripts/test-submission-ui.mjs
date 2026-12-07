@@ -9,6 +9,9 @@ page.setDefaultTimeout(9000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const requests = [];
+const company = 'Company'.repeat(45);
+const institution = 'Institution'.repeat(26);
+const degree = 'Diploma'.repeat(36);
 const draft = {
   firstName: 'Submission', lastName: 'TEST', email: 'test@example.com',
   address: '123 Test Street', city: 'Waipahu', state: 'HI', zip: '96797',
@@ -16,6 +19,10 @@ const draft = {
   certifyInitials: 'ST', medInitials: 'ST', fcrInitials: 'ST',
   certificationAgreed: true, certificationSignature: 'Submission TEST', certificationDate: '2026-09-13',
   drugTestAgreed: true, drugTestSignature: 'Submission TEST', drugTestDate: '2026-09-13',
+  phone: '808-555-0101', cell: '808-555-0102',
+  employment: [{ company, position: 'Field Technician', dateFrom: '2020-01' }],
+  education: [{ institution, degree }],
+  eeoName: 'EEO Test Name', veteranStatus: 'noAnswer', vetSignature: 'Veteran Test Name',
 };
 try {
   await page.route('**/api/submit-application', async route => {
@@ -45,9 +52,32 @@ try {
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
     assert.ok((await page.getByRole('button', { name: 'Edit Personal Information', exact: true }).boundingBox()).height >= 44);
+    for (const value of [`Field Technician at ${company}`, institution, degree]) {
+      const summary = page.getByText(value, { exact: true });
+      assert.equal(await summary.evaluate(node => node.scrollWidth <= node.clientWidth + 1), true, `Long review content must wrap at ${width}px.`);
+    }
+  }
+  await page.getByText('808-555-0101', { exact: true }).waitFor();
+  await page.getByText('808-555-0102', { exact: true }).waitFor();
+  await page.getByText('High school diploma or GED', { exact: true }).waitFor();
+  await page.getByText('No selection · EEO Test Name', { exact: true }).waitFor();
+  await page.getByText('Declined to self-identify · Veteran Test Name', { exact: true }).waitFor();
+  for (const [edit, section] of [
+    ['Résumé', 'Resume'],
+    ['Reference Authorization', 'References'],
+    ['Medical Policy', 'Medical authorization'],
+    ['Certification & Disclosures', 'Certification'],
+    ['EEO Survey', 'EEO survey'],
+    ['Veteran Form', 'Veteran status'],
+  ]) {
+    await page.getByRole('button', { name: `Edit ${edit}`, exact: true }).click();
+    await page.locator('#application-step-content').getByRole('region', { name: section, exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Return to final review', exact: true }).click();
+    await page.getByRole('heading', { name: 'Review & Submit', exact: true }).waitFor();
   }
   await submit.click();
   await page.getByText('Test delivery interruption. Your application remains saved.').waitFor();
+  assert.equal(await page.getByRole('alert').evaluate(node => document.activeElement === node), true, 'Focus should move to the failed-submit message.');
   assert.equal(requests.length, 1);
   assert.ok(requests[0].id);
   assert.equal(await page.evaluate(() => localStorage.getItem('geolabs_application_general_submissionId')), requests[0].id);

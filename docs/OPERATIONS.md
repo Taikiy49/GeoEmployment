@@ -175,11 +175,16 @@ npm run test:compliance-pdfs
 npm run test:server
 npm run test:email-limits
 npm run test:submission
+npm run test:applicant-edges
+npm run test:applicant-progress
+npm run test:applicant-end-to-end
 ```
 
 Some browser tests expect Google Chrome at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. Override that path with `CHROME_PATH` when needed. Override the preview URL with `TEST_BASE_URL`.
 
 `npm run test:unit` groups isolated backend, résumé, and document-splitting checks. `npm run test:browser` groups browser workflows, including an authenticated admin browser against the real server with isolated storage. These use synthetic data and intercepted email delivery; they do not send real messages. GitHub Actions runs these checks on pushes and pull requests. PDF layout tests require LibreOffice; actual Arial verification also requires the fonts below.
+
+`npm run test:applicant-end-to-end` runs two distinct synthetic applications through the real browser flow and Node server with actual PDF generation (LibreOffice and Arial required). It compares the saved files with captured mail attachments and retains reviewable PDFs and HTML email previews under `tmp/realistic-applications-*`. It never sends mail or uses production records.
 
 ### PDF fonts and rendering
 
