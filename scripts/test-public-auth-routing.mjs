@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const previewUrl = new URL(process.env.TEST_BASE_URL || 'http://127.0.0.1:4174');
 assert.ok(['localhost', '127.0.0.1'].includes(previewUrl.hostname), 'Auth routing tests require a loopback preview.');
@@ -79,7 +80,7 @@ async function testCase(sessionMode, pathname, isAdmin = false) {
         await page.getByRole('link', { name: /Auth Routing Test Opening/ }).waitFor();
       } else {
         await page.getByRole('button', { name: /^Begin (General )?Application$/ }).click();
-        await page.getByRole('navigation', { name: 'Application progress' }).getByRole('button', { name: /Personal information/ }).click();
+        await selectApplicationTask(page, 'Personal information');
         const field = page.getByLabel('First Name', { exact: false });
         await field.fill('Public outage TEST');
         assert.equal(await field.inputValue(), 'Public outage TEST');

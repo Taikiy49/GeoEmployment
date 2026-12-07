@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, Pencil } from 'lucide-react';
+import { AlertCircle, ArrowRight, Pencil } from 'lucide-react';
 import FormSection from '../app/FormSection';
 import NavigationButtons from '../app/NavigationButtons';
 import { getSubmissionIssues } from '@/lib/applicationValidation';
@@ -46,8 +46,8 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
           ? 'You’re almost done. Complete the items below, then return here to submit.'
           : 'Everything required is complete. Review your information, then submit when you’re ready.'}
       >
-        <div className="space-y-4">
-          {cannotSubmit ? (
+        <div>
+          {cannotSubmit && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
               <div className="flex items-start gap-3">
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
@@ -56,7 +56,7 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
                     {submissionIssues.length} required {submissionIssues.length === 1 ? 'item needs' : 'items need'} your attention
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-amber-800">
-                    These are the exact items blocking submission. Select one and we’ll open the specific screen where it can be completed.
+                    Select an item to go to the section where you can complete it.
                   </p>
                 </div>
               </div>
@@ -77,14 +77,6 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
                     <ArrowRight aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-brand transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
                   </button>
                 ))}
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <CheckCircle2 aria-hidden="true" className="h-5 w-5 flex-shrink-0 text-emerald-600" />
-              <div>
-                <p className="text-sm font-bold text-emerald-900">Ready to submit</p>
-                <p className="text-xs text-emerald-700">All required information and signatures are complete.</p>
               </div>
             </div>
           )}
@@ -170,7 +162,7 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
           </ReviewBlock>
 
           {submitError && (
-            <div ref={submitErrorRef} role="alert" tabIndex={-1} className="flex scroll-mt-28 items-start gap-2 p-4 rounded-lg bg-red-50 border border-red-200">
+            <div ref={submitErrorRef} role="alert" tabIndex={-1} className="mt-4 flex scroll-mt-28 items-start gap-2 p-4 rounded-lg bg-red-50 border border-red-200">
               <AlertCircle aria-hidden="true" className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
               <p className="min-w-0 break-words text-xs text-red-700">{submitError}</p>
             </div>
@@ -202,7 +194,7 @@ function ReviewEdit({ label, onEdit, className = '' }) {
       type="button"
       onClick={onEdit}
       aria-label={`Edit ${label}`}
-      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-brand-muted hover:bg-white hover:text-brand-hover ${className}`}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-brand-muted hover:bg-brand-soft hover:text-brand-hover ${className}`}
     >
       <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
     </button>
@@ -211,9 +203,9 @@ function ReviewEdit({ label, onEdit, className = '' }) {
 
 function ReviewBlock({ title, children, onEdit = undefined }) {
   return (
-    <div className="bg-brand-soft rounded-lg border border-brand-line p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold text-brand">{title}</h4>
+    <div className="border-b border-brand-line py-4 last:border-b-0 last:pb-0">
+      <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+        <h4 className="text-base font-semibold text-brand">{title}</h4>
         {onEdit && <ReviewEdit label={title} onEdit={onEdit} />}
       </div>
       {children}
@@ -224,9 +216,9 @@ function ReviewBlock({ title, children, onEdit = undefined }) {
 function ReviewRow({ label, value, onEdit = undefined }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-baseline sm:gap-4">
         <span className="text-xs text-brand-muted">{label}</span>
-        <span className="min-w-0 break-words text-sm font-medium text-brand sm:max-w-[65%] sm:text-right">{value || '—'}</span>
+        <span className="min-w-0 break-words text-sm font-medium text-brand">{value || '—'}</span>
       </div>
       {onEdit && <ReviewEdit label={label} onEdit={onEdit} className="self-start" />}
     </div>

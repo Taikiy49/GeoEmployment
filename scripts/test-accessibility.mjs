@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:4174';
 const executablePath = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -152,10 +153,10 @@ try {
   assert.match(await page.getByRole('progressbar').getAttribute('aria-valuetext'), /^0 of \d+ required tasks complete$/);
   await page.getByText('Section 2 of 7', { exact: true }).waitFor();
 
-  await page.getByRole('button', { name: /^2 Position$/ }).click();
+  await selectApplicationTask(page, 'Position');
   await auditCurrentSection(page, 'Application Information');
 
-  await page.getByRole('button', { name: /Personal information/ }).click();
+  await selectApplicationTask(page, 'Personal information');
   await auditCurrentSection(page, 'General Information');
   await page.getByLabel('First Name').fill('Accessible');
   await page.getByLabel('First Name').press('Tab');
@@ -166,24 +167,24 @@ try {
   assert.equal(await page.getByLabel('Company Name', { exact: true }).count(), 3);
   await page.getByLabel('Company Name', { exact: true }).nth(1).fill('Second employer only');
   assert.equal(await page.getByLabel('Company Name', { exact: true }).nth(0).inputValue(), '');
-  await page.getByRole('button', { name: /Education/ }).click();
+  await selectApplicationTask(page, 'Education');
   await auditCurrentSection(page, 'Education History');
   assert.equal(await page.getByRole('group', { name: 'Education 2', exact: true }).getByLabel('Institution Name', { exact: true }).count(), 1);
   await page.getByRole('button', { name: 'Add education', exact: true }).click();
   assert.equal(await page.getByLabel('Institution Name', { exact: true }).count(), 3);
   await page.getByRole('button', { name: 'Remove education 3', exact: true }).click();
   assert.equal(await page.getByLabel('Institution Name', { exact: true }).count(), 2);
-  await page.getByRole('button', { name: /Skills/ }).click();
+  await selectApplicationTask(page, 'Skills');
   await auditCurrentSection(page, 'Professional Skills');
   await page.getByRole('button', { name: /Requirements/ }).click();
   await auditCurrentSection(page, 'Professional References');
   assert.equal(await page.getByRole('group', { name: 'Reference 3 of 3', exact: true }).getByLabel('Full Name', { exact: true }).count(), 1);
-  await page.getByRole('button', { name: /Medical authorization/ }).click();
+  await selectApplicationTask(page, 'Medical authorization');
   await originalDocumentReady(page);
   await auditCurrentSection(page, 'Medical Information & Authorization');
-  await page.getByRole('button', { name: /Affiliations/ }).click();
+  await selectApplicationTask(page, 'Affiliations');
   await auditCurrentSection(page, 'Professional Affiliations');
-  await page.getByRole('button', { name: /Certification/ }).click();
+  await selectApplicationTask(page, 'Certification');
   await originalDocumentReady(page);
   await auditCurrentSection(page, 'Employment Certification & Disclosures');
   await page.getByRole('button', { name: /Drug policy/ }).click();
@@ -237,7 +238,7 @@ try {
   assert.equal(await eeoDate.inputValue(), '2026-09-13', 'Crossing midnight must not change an explicitly selected date.');
   await eeoDate.fill('2026-09-14');
   assert.equal(await eeoDate.inputValue(), '2026-09-14');
-  await page.getByRole('navigation', { name: 'Application progress' }).getByRole('button', { name: /Veteran status/ }).click();
+  await selectApplicationTask(page, 'Veteran status');
   await originalDocumentReady(page);
   await auditCurrentSection(page, 'Affirmative Action: Invitation to Self-Identify as a Protected Veteran (VEVRAA)');
   const veteran = page.locator('[data-document-field="veteranStatus"]');
@@ -253,9 +254,9 @@ try {
   assert.equal(await page.getByLabel('Date', { exact: true }).inputValue(), '2026-09-14');
   assert.equal(await page.getByRole('button', { name: /Disability Form/i }).count(), 0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('navigation', { name: 'Application progress' }).getByRole('button', { name: /EEO survey/ }).click();
+  await selectApplicationTask(page, 'EEO survey');
   await auditCurrentSection(page, 'EEO Voluntary Self-Identification Survey');
-  await page.getByRole('button', { name: /^7 Review$/ }).click();
+  await page.getByRole('button', { name: /Review$/ }).click();
   await auditCurrentSection(page, 'Review & Submit');
   await read().click();
   const unmountedCount = await spokenCount();

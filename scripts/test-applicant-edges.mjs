@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 import { MAX_RESUME_BYTES } from '../src/lib/resumeLimits.js';
 
 // Serve the production bundle with the real draft endpoints. Only synthetic
@@ -199,16 +200,16 @@ try {
     await page.getByText('Retry.txt', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Try again' }).press('Enter');
     await page.getByRole('button', { name: 'Apply resume details' }).press('Enter');
-    await navigate(page, /Personal information$/);
+    await selectApplicationTask(page, 'Personal information');
     assert.equal(await page.getByLabel('First Name').inputValue(), 'Retried');
     assert.equal(attempts, 2);
   });
 
   await scenario('autofill preserves added education, manual spelling, and field edits across refresh', 390, async page => {
-    await navigate(page, /Personal information$/);
+    await selectApplicationTask(page, 'Personal information');
     await page.getByLabel('First Name').fill('Mālia');
     await navigate(page, /Experience$/);
-    await navigate(page, /Education$/);
+    await selectApplicationTask(page, 'Education');
     await page.getByRole('button', { name: 'Add education', exact: true }).click();
     await page.getByRole('button', { name: 'Add education', exact: true }).click();
     await page.getByRole('button', { name: 'Add education', exact: true }).click();
@@ -223,15 +224,15 @@ try {
         education: [{ institution: 'Synthetic school 5', degree: 'Certificate' }] } },
     }));
     await navigate(page, /Your details$/);
-    await navigate(page, /Resume$/);
+    await selectApplicationTask(page, 'Resume');
     await chooseFile(page, textFile('Educational history.txt', 'Synthetic education data.'));
     await page.getByRole('button', { name: 'Autofill from this resume' }).click();
     await page.getByRole('button', { name: 'Apply resume details' }).click();
-    await navigate(page, /Personal information$/);
+    await selectApplicationTask(page, 'Personal information');
     assert.equal(await page.getByLabel('First Name').inputValue(), 'Mālia');
     assert.equal(await page.getByLabel('Last Name').inputValue(), 'Fixture');
     await navigate(page, /Experience$/);
-    await navigate(page, /Education$/);
+    await selectApplicationTask(page, 'Education');
     assert.equal(await education(page).count(), 4, 'Autofill must not remove additional education entered by the applicant.');
     assert.equal(await educationEntry(page, 4).getByLabel('Degree / Diploma').inputValue(), 'Certificate');
     await page.reload();
@@ -240,7 +241,7 @@ try {
   });
 
   await scenario('review jumps back to invalid email and preserves keyboard progress', 360, async page => {
-    await navigate(page, /Personal information$/);
+    await selectApplicationTask(page, 'Personal information');
     await page.getByLabel('First Name').fill('Keyboard');
     await page.getByLabel('Email Address').fill('incomplete@');
     await navigation(page).getByRole('button', { name: /Review$/ }).press('Enter');

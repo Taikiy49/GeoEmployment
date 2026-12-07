@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { applicationTask } from './application-navigation-test-helpers.mjs';
 
 // A built local preview is required. All network writes are blocked, and no
 // application, resume, email, or production data is submitted by this suite.
@@ -152,7 +153,7 @@ try {
         const section = page.getByRole('region', { name: 'Current application section', exact: true });
         await navigate(page, section.getByRole('button', { name: 'Continue', exact: true }), 'Application Information');
         await navigate(page, section.getByRole('button', { name: 'Back', exact: true }), 'Resume');
-        await navigate(page, navigation.getByRole('button', { name: /Personal information/ }), 'General Information');
+        await navigate(page, await applicationTask(page, 'Personal information'), 'General Information');
         const name = `Navigation TEST ${width} ${reducedMotion}`;
         const firstName = page.getByLabel('First Name', { exact: false });
         await firstName.fill(name);
@@ -164,7 +165,7 @@ try {
         const employer = page.getByRole('group', { name: 'Employer 1 of 3', exact: true });
         const duties = 'Synthetic navigation check: inspect materials, document results, and coordinate safe field work.';
         await employer.getByLabel('Primary Duties / Responsibilities', { exact: true }).fill(duties);
-        await navigate(page, navigation.getByRole('button', { name: /Skills/ }), 'Professional Skills');
+        await navigate(page, await applicationTask(page, 'Skills'), 'Professional Skills');
         await navigate(page, section.getByRole('button', { name: 'Back', exact: true }), 'Education History');
         await navigate(page, section.getByRole('button', { name: 'Back', exact: true }), 'Employment History');
         assert.equal(await employer.getByLabel('Primary Duties / Responsibilities', { exact: true }).inputValue(), duties, 'Back navigation retains typed duties.');

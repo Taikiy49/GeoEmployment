@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4174';
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Only test a local preview.');
@@ -40,7 +41,7 @@ try {
     await page.screenshot({ path: `tmp/brand-review/careers-${width}.png`, fullPage: true });
     await page.goto(base + '/apply');
     await page.getByRole('button', { name: 'Begin General Application', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Application progress' }).getByRole('button', { name: /Personal information/ }).click();
+    await selectApplicationTask(page, 'Personal information');
     const first = page.getByLabel('First Name', { exact: false });
     await first.fill('Brand TEST');
     assert.equal(await first.evaluate(node => getComputedStyle(node).fontSize), '16px');
@@ -55,7 +56,7 @@ try {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.screenshot({ path: `tmp/brand-review/application-${width}.png`, fullPage: true });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
-    await page.getByRole('navigation', { name: 'Application progress' }).getByRole('button', { name: /Position/ }).click();
+    await selectApplicationTask(page, 'Position');
     const select = page.getByRole('combobox').first();
     await select.click();
     await page.getByRole('listbox').waitFor();

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { applicationTask, dismissApplicationTasks, selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 // Local browser test only. The submit endpoint is blocked defensively: no mail.
 const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:4174';
@@ -130,8 +131,9 @@ try {
 
     await progress(page).getByRole('button', { name: /Optional self-ID$/ }).click();
     await paperReady(page);
-    assert.equal(await page.getByRole('button', { name: /EEO survey$/ }).count(), 1);
-    assert.equal(await page.getByRole('button', { name: /Veteran status$/ }).count(), 1);
+    assert.equal(await (await applicationTask(page, 'EEO survey')).count(), 1);
+    assert.equal(await (await applicationTask(page, 'Veteran status')).count(), 1);
+    await dismissApplicationTasks(page);
     assert.equal(await editor(page).locator('input[type="radio"]:checked').count(), 0, 'Voluntary answers must start unselected.');
     const female = editor(page).getByRole('radio', { name: 'Female', exact: true });
     const femaleLabel = female.locator('..');
@@ -153,7 +155,7 @@ try {
     await raceDecline.locator('..').click();
     assert.equal(await raceDecline.isChecked(), true);
     assert.equal(await asian.isChecked(), false);
-    await progress(page).getByRole('button', { name: /Veteran status$/ }).click();
+    await selectApplicationTask(page, 'Veteran status');
     await paperReady(page, 2);
     assert.equal(await editor(page).locator('input[type="radio"]:checked').count(), 0, 'Veteran status must start unselected.');
     assert.equal(await field(page, 'vetSignature').inputValue(), '', 'Names must not be applied as signatures automatically.');
@@ -170,21 +172,28 @@ try {
     await veteranDecline.locator('..').click();
     assert.equal(await veteranDecline.isChecked(), true, 'Applicants can change their answer to decline without a separate clear button.');
 
-    await progress(page).getByRole('button', { name: /EEO survey$/ }).click();
+    await selectApplicationTask(page, 'EEO survey');
     await paperReady(page);
     assert.equal(await field(page, 'eeoName').inputValue(), 'Document TEST');
     assert.equal(await editor(page).locator('[data-document-field="eeoGender"] input:checked').count(), 0, 'A blank gender response must survive document navigation.');
     assert.equal(await raceDecline.isChecked(), true, 'A race/ethnicity decline must survive document navigation.');
 
     await progress(page).getByRole('button', { name: /Requirements/ }).click();
-    await progress(page).getByRole('button', { name: /Medical authorization/ }).click();
+    await selectApplicationTask(page, 'Medical authorization');
     await paperReady(page);
     assert.equal(await page.locator('[data-document-field="fcrInitials"] input').count(), 0, 'Medical task must not duplicate certification inputs.');
     await field(page, 'medInitials').fill('DT');
-    await field(page, 'canPerformDuties').check();
+    const dutiesCheckbox = field(page, 'canPerformDuties');
+    await dutiesCheckbox.check();
+    assert.ok(await dutiesCheckbox.evaluate(input => {
+      const box = input.getBoundingClientRect();
+      const line = input.parentElement.getBoundingClientRect();
+      return Math.abs(box.x + box.width / 2 - (line.x + line.width / 2)) < 1
+        && Math.abs(box.y + box.height / 2 - (line.y + line.height / 2)) < 1;
+    }), 'The medical checkbox must be centered within the original answer line overlay.');
     await page.getByRole('checkbox', { name: /^I may require a reasonable accommodation/ }).check();
     await captureEditor(page, `${viewport.width}-medical-original`);
-    await progress(page).getByRole('button', { name: /Certification/ }).click();
+    await selectApplicationTask(page, 'Certification');
     await paperReady(page);
     assert.equal(await page.locator('[data-document-field="medInitials"] input').count(), 0, 'Certification task must not duplicate medical inputs.');
     await assertAcknowledgmentOrder(page, 'certificationAgreed');

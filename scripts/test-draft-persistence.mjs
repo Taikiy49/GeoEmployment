@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:4174';
 const executablePath = process.env.CHROME_PATH
@@ -28,18 +29,18 @@ try {
     buffer: Buffer.from('Geolabs resume persistence end-to-end test.'),
   });
   await firstTab.getByText('Resume attached and ready to send with your application.').waitFor();
-  await firstTab.getByRole('button', { name: /personal information/i }).click();
+  await selectApplicationTask(firstTab, 'Personal information');
   await firstTab.getByLabel('First Name').fill('Persistence');
   await firstTab.getByRole('button', { name: 'Continue', exact: true }).click();
   await firstTab.getByText('Employment History').waitFor();
   await firstTab.getByRole('button', { name: /^back$/i }).click();
-  await firstTab.getByRole('button', { name: /resume/i }).click();
+  await selectApplicationTask(firstTab, 'Resume');
   await firstTab.getByText('Draft-Persistence-Test.txt').waitFor();
 
   const secondTab = await context.newPage();
   await secondTab.goto(`${baseUrl}/apply`);
   await secondTab.getByText('Draft-Persistence-Test.txt').waitFor();
-  await secondTab.getByRole('button', { name: /personal information/i }).click();
+  await selectApplicationTask(secondTab, 'Personal information');
   await secondTab.getByLabel('First Name').waitFor();
 
   if (await secondTab.getByLabel('First Name').inputValue() !== 'Persistence') {
@@ -47,13 +48,13 @@ try {
   }
 
   await secondTab.reload();
-  await secondTab.getByRole('button', { name: /personal information/i }).click();
+  await selectApplicationTask(secondTab, 'Personal information');
   await secondTab.getByLabel('First Name').waitFor();
-  await secondTab.getByRole('button', { name: /resume/i }).click();
+  await selectApplicationTask(secondTab, 'Resume');
   await secondTab.getByText('Draft-Persistence-Test.txt').waitFor();
 
-  await secondTab.getByRole('button', { name: /personal information/i }).click();
-  await firstTab.getByRole('button', { name: /personal information/i }).click();
+  await selectApplicationTask(secondTab, 'Personal information');
+  await selectApplicationTask(firstTab, 'Personal information');
   await secondTab.getByLabel('Email Address').fill('tabsync@example.com');
   await firstTab.getByLabel('Email Address').waitFor();
   await firstTab.waitForFunction(() => (
@@ -68,7 +69,7 @@ try {
 
   await firstTab.getByRole('button', { name: /optional self-id/i }).click();
   await firstTab.getByText('EEO Voluntary Self-Identification Survey', { exact: true }).waitFor();
-  await firstTab.getByRole('navigation', { name: 'Application progress', exact: true }).getByRole('button', { name: /veteran status/i }).click();
+  await selectApplicationTask(firstTab, 'Veteran status');
   await firstTab.getByRole('heading', { level: 2, name: /Invitation to Self-Identify as a Protected Veteran/ }).waitFor();
   if (await firstTab.getByText('EEO Voluntary Self-Identification Survey', { exact: true }).count()) {
     throw new Error('EEO and veteran tasks rendered on the same screen.');

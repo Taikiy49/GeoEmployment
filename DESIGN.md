@@ -63,7 +63,7 @@ Token ownership is Model B. src/index.css owns RGB channels --brand-ink, --brand
 
 Header, AppFooter, FormField, FormSection, NavigationButtons and Stepper consume shared tokens. Radix Select remains the applicant dropdown owner; native date/month controls stay platform-owned. Admin native selectors and existing state colors remain. Scrollbars use #868b99/#f3f4f5 with muted/ink hover/active and forced-color fallback.
 
-StepShell owns immediate focused task replacement without blank frames. Application owns validation, drafts and submission. No business behavior, policy text, PDF layout, signatures, authentication or email routing changes are authorized by this visual work.
+Stepper shows one horizontal stage rail and a short current-task summary. The active stage opens its task menu when it contains multiple tasks; other stage buttons navigate directly. Back and Continue remain the primary path. StepShell owns immediate focused task replacement without blank frames. Application owns validation, drafts and submission. No business behavior, policy text, PDF layout, signatures, authentication or email routing changes are authorized by this visual work.
 
 ## Do's and Don'ts
 

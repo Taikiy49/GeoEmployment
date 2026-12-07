@@ -797,7 +797,7 @@ export default function Application() {
                     : <Cloud aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${savedRemotely ? 'text-green-700' : ''}`} />}
                   {saveMessage}
                 </div>
-                <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand/25 bg-brand-soft px-3 text-left text-xs font-semibold text-brand hover:bg-brand/10">
+                <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
                   <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
                 </button>
               </div>
@@ -820,16 +820,9 @@ export default function Application() {
             </div>
           )}
 
-          <AccessibilityToolbar targetSelector="#application-step-content" contentKey={`${currentStep}-${activeTask}`} />
-
-          <div className="rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 overflow-hidden bg-white">
+          <div className="overflow-hidden rounded-lg border border-brand-line bg-white">
             {currentStep > 0 && (
-              <motion.div
-                className="px-4 sm:px-6 pt-5 pb-4 border-b border-slate-200 bg-slate-50/90"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.2 }}
-              >
+              <div className="border-b border-brand-line bg-slate-50/90 px-4 pb-2 pt-4 sm:px-6">
                 <Stepper
                   currentStep={currentStep}
                   progress={applicationProgress}
@@ -838,9 +831,12 @@ export default function Application() {
                   onTaskClick={setActiveTask}
                   reviewHasBlockers={submissionIssues.length > 0}
                 />
-              </motion.div>
+              </div>
             )}
-            <div className="px-5 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
+            <div className="flex justify-end px-4 pt-1 sm:px-6">
+              <AccessibilityToolbar targetSelector="#application-step-content" contentKey={`${currentStep}-${activeTask}`} />
+            </div>
+            <div className="px-5 pb-5 pt-1 sm:px-8 sm:pb-8 lg:px-10 lg:pb-10">
               <StepShell stepKey={`${currentStep}-${activeTask}`}>
                 {renderStep()}
               </StepShell>

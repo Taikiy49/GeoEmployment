@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:4174';
 const executablePath = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -13,7 +14,7 @@ try {
   await page.reload();
   await page.getByRole('button', { name: /begin (general )?application/i }).click();
   await page.getByRole('button', { name: /Experience/ }).click();
-  await page.getByRole('button', { name: /Education/ }).click();
+  await selectApplicationTask(page, 'Education');
   await page.getByText('Education History', { exact: true }).waitFor();
 
   assert.equal(await page.locator('h4').filter({ hasText: /^Education \d+$/ }).count(), 2, 'Education should start with exactly two entries.');

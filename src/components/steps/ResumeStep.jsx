@@ -180,7 +180,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
     <div>
       <FormSection
         title="Resume"
-        description="Attach a PDF, DOC, DOCX, or TXT resume. It will be delivered securely with your application."
+        description="Your resume will be delivered securely with your application."
       >
         {/* Upload area */}
         <div
@@ -189,12 +189,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
           onDrop={handleDrop}
           className={`
             relative border-2 border-dashed rounded-xl p-4 text-center transition-[color,background-color,border-color,box-shadow,transform]
-            ${dragOver
-              ? 'border-brand bg-brand-soft'
-              : isAttached
-                ? 'border-success bg-success-soft'
-                : 'border-brand-line bg-brand-soft hover:border-brand-focus'
-            }
+            ${dragOver ? 'border-brand bg-brand-soft' : 'border-brand-line bg-brand-soft hover:border-brand-focus'}
           `}
         >
           <input
@@ -221,7 +216,9 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
           <div className="relative pointer-events-none">
             {hasResume ? (
               <div className="flex items-center justify-center gap-2 sm:gap-3">
-                <FileText aria-hidden="true" className="h-7 w-7 shrink-0 text-brand-muted" />
+                {isAttached
+                  ? <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-emerald-700" />
+                  : <FileText aria-hidden="true" className="h-6 w-6 shrink-0 text-brand-muted" />}
                 <div className="min-w-0 text-left">
                   <p className="text-sm font-medium text-brand [overflow-wrap:anywhere]">{formData.resumeFileName || 'Resume uploaded'}</p>
                   {formData.resumeFileSize > 0 && (
@@ -247,6 +244,9 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                 <p className="mt-1 text-xs text-brand-muted">PDF, DOC, DOCX, TXT · Max 2 MB</p>
               </>
             )}
+            <p role="status" className={isAttached ? 'mt-2 text-xs text-brand-muted' : 'sr-only'}>
+              {isAttached ? 'Resume attached and ready to send with your application.' : ''}
+            </p>
             <span aria-hidden="true" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-line bg-white px-4 py-2 text-sm font-semibold text-brand">
               {chooseLabel}
             </span>
@@ -269,20 +269,11 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
         )}
 
         {isAttached && (
-          <div role="status" className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            <p className="text-xs text-emerald-800">
-              Resume attached and ready to send with your application.
-            </p>
-          </div>
-        )}
-
-        {isAttached && (
           <div className="mt-5 overflow-hidden rounded-xl border border-brand-line bg-white">
             <div className="p-4 sm:p-5">
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm">
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h4 className="text-sm font-bold text-slate-950">Save time with resume autofill</h4>
@@ -299,11 +290,11 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                     onClick={analyzeResume}
                     className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover sm:w-auto"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <Sparkles aria-hidden="true" className="h-4 w-4" />
                     Autofill from this resume
                   </button>
                   <div className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-slate-500">
-                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                     <span>By selecting autofill, a temporary copy is processed securely only to extract application details. Nothing is applied until you review and approve it.</span>
                   </div>
                 </>
@@ -349,7 +340,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                       onClick={applyAutofill}
                       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
+                      <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                       Apply resume details
                     </button>
                     <button
@@ -365,7 +356,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
 
               {parseStatus === 'applied' && (
                 <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <div>
                     <p className="text-xs font-bold text-emerald-800">Resume details added</p>
                     <p className="mt-0.5 text-[10px] leading-relaxed text-emerald-700">We filled blank fields only. Continue through each section to confirm everything is complete and accurate.</p>

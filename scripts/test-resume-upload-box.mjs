@@ -9,7 +9,6 @@ try {
     const page = await context.newPage();
     await page.goto(`${process.env.TEST_BASE_URL || 'http://127.0.0.1:4178'}/apply`);
     await page.getByRole('button', { name: /begin general application/i }).click();
-    await page.getByRole('button', { name: '1 Resume', exact: true }).click();
     const choose = page.getByRole('button', { name: 'Choose resume file', exact: true });
     await choose.waitFor();
     for (const position of [{ x: 8, y: 8 }, { x: 20, y: 100 }]) {

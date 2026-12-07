@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { applicationTaskTrigger, inspectApplicationTask, selectApplicationTask } from './application-navigation-test-helpers.mjs';
 
 const directory = await mkdtemp(join(tmpdir(), 'geolabs-progress-state-'));
 process.env.APPLICATION_DATA_DIR = directory;
@@ -87,7 +88,7 @@ try {
       assert.equal(await step(page, stage).getAttribute('aria-description'), null, `${stage} must not be complete after an empty draft jumps to Review.`);
     }
     await step(page, 'Your details').click();
-    await step(page, 'Position').click();
+    await selectApplicationTask(page, 'Position');
     await heading(page, 'Application Information').waitFor();
     const date = page.getByLabel(/^Date of Application\s*\*?$/i);
     const title = page.getByLabel(/^Position Applied For\s*\*?$/i);
@@ -95,24 +96,24 @@ try {
     await title.fill('Field Test Technician');
     await office(page).click();
     await page.getByRole('option', { name: 'Oʻahu — Waipahu, HI', exact: true }).click();
-    assert.equal(await step(page, 'Position').getAttribute('aria-description'), null);
+    assert.equal(await inspectApplicationTask(page, 'Position', 'aria-description'), null);
     await assertCompleteCount(page, 0);
     await date.fill(fiveDigitDay);
     assert.equal(await date.inputValue(), fiveDigitDay, 'Chromium must actually enter the five-digit date in the UI.');
-    assert.equal(await step(page, 'Position').getAttribute('aria-description'), null);
+    assert.equal(await inspectApplicationTask(page, 'Position', 'aria-description'), null);
     await openReview(page);
     await page.getByText(/Enter a valid date of application/).waitFor();
     await step(page, 'Your details').click();
     await date.fill(validDay);
-    assert.equal(await step(page, 'Position').getAttribute('aria-description'), completedAria);
+    assert.equal(await inspectApplicationTask(page, 'Position', 'aria-description'), completedAria);
     await assertCompleteCount(page, 1);
-    await step(page, 'Personal information').click();
-    assert.match(await step(page, 'Position').getAttribute('class'), /bg-emerald-50/);
-    assert.equal(await step(page, 'Resume').getAttribute('aria-description'), null, 'An optional résumé must not be marked required-complete.');
+    await selectApplicationTask(page, 'Personal information');
+    assert.equal(await inspectApplicationTask(page, 'Position', 'aria-description'), completedAria);
+    assert.equal(await inspectApplicationTask(page, 'Resume', 'aria-description'), null, 'An optional résumé must not be marked required-complete.');
     assert.equal(await step(page, 'Your details').getAttribute('aria-description'), null, 'The stage is incomplete until personal information is valid too.');
-    await step(page, 'Position').click();
+    await selectApplicationTask(page, 'Position');
     await title.fill('');
-    assert.equal(await step(page, 'Position').getAttribute('aria-description'), null);
+    assert.equal(await inspectApplicationTask(page, 'Position', 'aria-description'), null);
     await assertCompleteCount(page, 0);
   });
 
@@ -129,7 +130,7 @@ try {
     ];
     const open = async candidate => {
       await step(page, candidate.stepName).click();
-      if (candidate.taskName) await step(page, candidate.taskName).click();
+      if (candidate.taskName) await selectApplicationTask(page, candidate.taskName);
       return page.getByLabel(candidate.dateLabel, { exact: true });
     };
     for (const candidate of candidates) {
@@ -142,7 +143,7 @@ try {
       const current = await open(candidate);
       await current.fill(candidate.clear);
       if (candidate.stepName === 'Optional self-ID') {
-        for (const task of ['EEO survey', 'Veteran status']) assert.equal(await step(page, task).getAttribute('aria-description'), null);
+        for (const task of ['EEO survey', 'Veteran status']) assert.equal(await inspectApplicationTask(page, task, 'aria-description'), null);
       }
       await openReview(page);
       assert.equal(await submit(page).isEnabled(), true);
@@ -151,7 +152,7 @@ try {
     for (const optional of candidates.slice(2)) {
       const date = await open(optional);
       await date.fill(validDay);
-      assert.equal(await step(page, optional.taskName).getAttribute('aria-description'), null, 'Valid optional input is not a required completion.');
+      assert.equal(await inspectApplicationTask(page, optional.taskName, 'aria-description'), null, 'Valid optional input is not a required completion.');
     }
     await openReview(page);
     assert.equal(await submit(page).isEnabled(), true);
@@ -162,18 +163,18 @@ try {
     await savedState(page, { stage: -2.5, tasks: { 1: -7, 2: 1.5 } });
     await page.getByRole('button', { name: 'Begin General Application', exact: true }).click();
     await heading(page, 'Resume').waitFor();
-    assert.equal(await step(page, 'Resume').getAttribute('aria-current'), 'step');
+    assert.equal(await inspectApplicationTask(page, 'Resume', 'aria-current'), 'step');
     await next(page).click();
     await heading(page, 'Application Information').waitFor();
     await step(page, 'Experience').click();
     await heading(page, 'Employment History').waitFor();
-    assert.equal(await step(page, 'Employment').getAttribute('aria-current'), 'step');
+    assert.equal(await inspectApplicationTask(page, 'Employment', 'aria-current'), 'step');
     await savedState(page, { stage: 3.75, tasks: { 3: -1 } });
     await heading(page, 'Professional References').waitFor();
-    assert.equal(await step(page, 'References').getAttribute('aria-current'), 'step');
+    assert.equal(await inspectApplicationTask(page, 'References', 'aria-current'), 'step');
     await next(page).click();
     await heading(page, 'Medical Information & Authorization').waitFor();
-    assert.equal(await step(page, 'Medical authorization').getAttribute('aria-current'), 'step');
+    assert.equal(await inspectApplicationTask(page, 'Medical authorization', 'aria-current'), 'step');
   });
 
   await scenario('a job posting and older draft both select the canonical office', 1440, async page => {
@@ -190,6 +191,44 @@ try {
     await heading(page, 'Application Information').waitFor();
     await office(page).getByText('Oʻahu — Waipahu, HI', { exact: true }).waitFor();
   });
+
+  for (const width of [1440, 390]) {
+    await scenario('grouped tasks open on demand and support keyboard, tap, and dismissal', width, async page => {
+      await savedState(page, { stage: 1, tasks: { 1: 0 } });
+      await heading(page, 'Resume').waitFor();
+      const trigger = applicationTaskTrigger(page);
+      const menu = page.getByRole('menu');
+      const resume = menu.getByRole('menuitem', { name: 'Resume', exact: true });
+      const personal = menu.getByRole('menuitem', { name: 'Personal information', exact: true });
+      await trigger.waitFor();
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+      assert.equal(await resume.count(), 0, 'Collapsed tasks must not add tab stops or a second row of buttons.');
+      await trigger.press('ArrowDown');
+      await menu.waitFor();
+      assert.equal(await resume.getAttribute('aria-current'), 'step');
+      await page.getByRole('menuitem', { name: 'Resume', exact: true }).and(page.locator(':focus')).waitFor();
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+      await trigger.and(page.locator(':focus')).waitFor();
+      await trigger.press('Enter');
+      await menu.waitFor();
+      await page.keyboard.press('End');
+      assert.equal(await personal.evaluate(item => item === document.activeElement), true);
+      await page.keyboard.press('Enter');
+      await heading(page, 'General Information').waitFor();
+      await menu.waitFor({ state: 'hidden' });
+      const section = page.getByRole('region', { name: 'Current application section', exact: true });
+      assert.equal(await section.evaluate(node => node === document.activeElement), true, 'Selecting a task should focus the new section.');
+      if (width < 500) await trigger.tap();
+      else await trigger.click();
+      await personal.waitFor();
+      assert.equal(await personal.getAttribute('aria-current'), 'step');
+      const bounds = await menu.boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await heading(page, 'General Information').click();
+      await menu.waitFor({ state: 'hidden' });
+    });
+  }
 
   console.log('Progress, application dates, draft recovery, and office selection passed. No applications or emails sent.');
 } finally {

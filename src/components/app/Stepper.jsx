@@ -1,5 +1,6 @@
-import React, { useLayoutEffect, useRef } from 'react';
-import { Check } from 'lucide-react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
+import * as Dropdown from '@radix-ui/react-dropdown-menu';
+import { Check, ChevronDown } from 'lucide-react';
 
 const STEPS = [
   'Start',
@@ -25,6 +26,61 @@ export function clampApplicationTask(step, value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 }
 
+const stageClass = 'flex min-h-11 flex-none scroll-mt-24 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-focus';
+
+function TaskMenu({ label, number, tasks, activeTask, completed, onSelect, summaryId }) {
+  const changingTask = useRef(false);
+  return (
+    <Dropdown.Root modal={false} onOpenChange={open => { if (open) changingTask.current = false; }}>
+      <Dropdown.Trigger
+        aria-current="step"
+        aria-describedby={summaryId}
+        className={`${stageClass} group bg-brand-accent text-brand hover:bg-brand-accent/80`}
+      >
+        <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-white/50 text-xs">{number}</span>
+        {label}
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-data-[state=open]:rotate-180" />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          className="z-50 w-64 max-w-[var(--radix-dropdown-menu-content-available-width)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain rounded-lg border border-brand-line bg-white p-1.5 text-brand shadow-lg"
+          onCloseAutoFocus={event => {
+            // A task change focuses the newly mounted form via StepShell.
+            if (changingTask.current) event.preventDefault();
+          }}
+        >
+          <Dropdown.Label className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-brand-muted">Jump to a task</Dropdown.Label>
+          {tasks.map((task, index) => {
+            const isActive = index === activeTask;
+            const isComplete = completed.has(index);
+            return (
+              <Dropdown.Item
+                key={task}
+                aria-current={isActive ? 'step' : undefined}
+                aria-description={isComplete ? 'Required items complete' : undefined}
+                onSelect={() => {
+                  if (isActive) return;
+                  changingTask.current = true;
+                  onSelect(index);
+                }}
+                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-brand-focus ${isActive ? 'bg-brand-accent/25 font-semibold' : 'data-[highlighted]:bg-brand-soft'}`}
+              >
+                <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${isComplete ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-soft text-brand-muted'}`}>
+                  {isComplete ? <Check className="h-3 w-3" /> : index + 1}
+                </span>
+                <span className="min-w-0 break-words">{task}</span>
+              </Dropdown.Item>
+            );
+          })}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
+
 export default function Stepper({
   currentStep,
   progress,
@@ -34,8 +90,10 @@ export default function Stepper({
   reviewHasBlockers = false,
 }) {
   const { requiredTasks, completeTasks } = progress;
-  const progressPercent = Math.round(completeTasks.length / requiredTasks.length * 100);
+  const progressPercent = requiredTasks.length ? Math.round(completeTasks.length / requiredTasks.length * 100) : 0;
   const currentTasks = APPLICATION_STAGE_TASKS[currentStep] || [];
+  const hasTaskMenu = currentTasks.length > 1 && Boolean(onTaskClick);
+  const summaryId = useId();
   const sectionNav = useRef(null);
 
   useLayoutEffect(() => {
@@ -49,13 +107,14 @@ export default function Stepper({
   }, [currentStep]);
 
   return (
-    <nav className="space-y-4" aria-label="Application progress">
+    <nav className="space-y-2" aria-label="Application progress">
       <div>
-        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div>
-            <p className="text-sm font-bold text-brand">{STEPS[currentStep]}</p>
-          </div>
-          <span className={`text-xs font-semibold tabular-nums ${currentStep === STEPS.length - 1 && reviewHasBlockers ? 'text-amber-700' : 'text-slate-500'}`}>
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <p id={summaryId} className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-brand">
+            {hasTaskMenu ? currentTasks[activeTask] : STEPS[currentStep]}
+            {hasTaskMenu && <span className="text-xs font-normal text-brand-muted">Task {activeTask + 1} of {currentTasks.length}</span>}
+          </p>
+          <span className={`text-xs font-semibold tabular-nums ${currentStep === STEPS.length - 1 && reviewHasBlockers ? 'text-amber-700' : 'text-brand-muted'}`}>
             {currentStep === STEPS.length - 1
               ? (reviewHasBlockers ? 'Needs attention' : 'Ready to submit')
               : `Section ${currentStep + 1} of ${STEPS.length}`}
@@ -82,6 +141,18 @@ export default function Stepper({
           const isActive = stepIndex === currentStep;
           const requiredCount = requiredTasks.filter(task => task.step === stepIndex).length;
           const isCompleted = requiredCount > 0 && completeTasks.filter(task => task.step === stepIndex).length === requiredCount;
+          if (isActive && hasTaskMenu) {
+            return <TaskMenu
+              key={label}
+              label={label}
+              number={stepIndex + 1}
+              tasks={currentTasks}
+              activeTask={activeTask}
+              completed={new Set(completeTasks.filter(item => item.step === currentStep).map(item => item.task))}
+              onSelect={onTaskClick}
+              summaryId={summaryId}
+            />;
+          }
           return (
             <button
               key={label}
@@ -89,16 +160,16 @@ export default function Stepper({
               onClick={() => onStepClick(stepIndex)}
               aria-current={isActive ? 'step' : undefined}
               aria-description={isCompleted ? 'Required items complete' : undefined}
-              className={`flex min-h-11 flex-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${
+              className={`${stageClass} ${
                 isActive
                   ? 'bg-brand-accent text-brand'
                   : isCompleted
-                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    ? 'text-brand hover:bg-brand-soft'
                     : 'text-brand-muted hover:bg-slate-100 hover:text-slate-700'
               }`}
             >
-              <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] ${
-                isActive ? 'bg-white/50 text-brand' : isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100'
+              <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full text-xs ${
+                isActive ? 'bg-white/50 text-brand' : isCompleted ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200/70'
               }`}>
                 {isCompleted && !isActive ? <Check aria-hidden="true" className="h-2.5 w-2.5" /> : stepIndex + 1}
               </span>
@@ -108,45 +179,6 @@ export default function Stepper({
         })}
       </div>
 
-      {currentTasks.length > 1 && (
-        <div className="border-t border-brand-line pt-3">
-          <p className="mb-2 text-xs font-semibold text-brand-muted">
-            In this section
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {currentTasks.map((task, taskIndex) => {
-              const isCompleted = completeTasks.some(item => item.step === currentStep && item.task === taskIndex);
-              return (
-              <button
-                key={task}
-                type="button"
-                onClick={() => onTaskClick?.(taskIndex)}
-                aria-current={taskIndex === activeTask ? 'step' : undefined}
-                aria-description={isCompleted ? 'Required items complete' : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
-                  taskIndex === activeTask
-                    ? 'border-brand-accent bg-brand-accent text-brand shadow-sm'
-                    : isCompleted
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand/40 hover:bg-brand-soft hover:text-brand-hover'
-                }`}
-              >
-                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold shadow-sm ${
-                  taskIndex === activeTask
-                    ? 'bg-white/50 text-brand'
-                    : isCompleted
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-white text-brand'
-                }`}>
-                  {taskIndex + 1}
-                </span>
-                {task}
-              </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </nav>
   );
 }

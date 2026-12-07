@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CirclePause, CirclePlay, RotateCcw, Square } from 'lucide-react';
 
 const MAX_UTTERANCE_LENGTH = 220;
@@ -71,6 +71,7 @@ function getReadableText(targetSelector) {
 }
 
 export default function AccessibilityToolbar({ targetSelector, contentKey }) {
+  const descriptionId = useId();
   const [supported, setSupported] = useState(true);
   const [state, setState] = useState('idle');
   const [status, setStatus] = useState('Read-aloud is ready.');
@@ -182,20 +183,13 @@ export default function AccessibilityToolbar({ targetSelector, contentKey }) {
   return (
     <section
       aria-label="Application accessibility tools"
-      className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
       data-read-aloud-ignore
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-slate-900">Accessibility tools</h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-            Read the current section, including entered answers, using your browser’s speech tools.
-          </p>
-        </div>
-
+      <p id={descriptionId} className="sr-only">Reads the current section, including entered answers, using your browser’s speech tools.</p>
+      <div className="flex flex-wrap items-center gap-2">
         {supported ? (
           <div ref={controlsRef} className="flex flex-wrap items-center gap-2">
-            <button ref={primaryButtonRef} type="button" onClick={start} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+            <button ref={primaryButtonRef} type="button" onClick={start} aria-describedby={descriptionId} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
               {state === 'idle' ? <CirclePlay aria-hidden="true" className="h-4 w-4" /> : <RotateCcw aria-hidden="true" className="h-4 w-4" />}
               {primaryLabel}
             </button>
