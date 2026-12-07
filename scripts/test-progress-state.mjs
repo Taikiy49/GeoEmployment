@@ -212,13 +212,14 @@ try {
       await trigger.and(page.locator(':focus')).waitFor();
       await trigger.press('Enter');
       await menu.waitFor();
+      await resume.and(page.locator(':focus')).waitFor();
       await page.keyboard.press('End');
-      assert.equal(await personal.evaluate(item => item === document.activeElement), true);
+      await personal.and(page.locator(':focus')).waitFor();
       await page.keyboard.press('Enter');
       await heading(page, 'General Information').waitFor();
       await menu.waitFor({ state: 'hidden' });
       const section = page.getByRole('region', { name: 'Current application section', exact: true });
-      assert.equal(await section.evaluate(node => node === document.activeElement), true, 'Selecting a task should focus the new section.');
+      await section.and(page.locator(':focus')).waitFor();
       if (width < 500) await trigger.tap();
       else await trigger.click();
       await personal.waitFor();
