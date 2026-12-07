@@ -1,5 +1,7 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import MonthPicker from './MonthPicker';
+import ApplicationDateField from './ApplicationDateField';
 
 export default function FormField({
   label,
@@ -57,14 +59,18 @@ export default function FormField({
           <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} aria-describedby={hintId} className="h-[52px] text-base rounded-lg border-brand-line bg-white text-brand focus:ring-2 focus:ring-brand-focus focus:border-brand-focus">
             <SelectValue placeholder={placeholder || 'Select…'} />
           </SelectTrigger>
-          <SelectContent className="bg-white border-gray-300 text-gray-900">
+          <SelectContent collisionPadding={12} className="rounded-lg border-brand-line bg-white text-brand shadow-lg motion-reduce:animate-none">
             {options?.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} className="text-gray-900 hover:bg-gray-100 focus:bg-gray-100">
+              <SelectItem key={opt.value} value={opt.value} className="min-h-11 cursor-pointer text-brand data-[highlighted]:bg-brand-soft data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-brand-focus data-[state=checked]:bg-brand-accent/25 data-[state=checked]:font-semibold">
                 {opt.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+      ) : type === 'month' ? (
+        <MonthPicker id={id} label={label} value={value} onChange={onChange} hintId={hintId} disabled={disabled} className={inputClass} />
+      ) : type === 'date' ? (
+        <ApplicationDateField id={id} label={label} name={name} value={value} onValueChange={onChange} disabled={disabled} required={required} aria-describedby={hintId} className={inputClass} />
       ) : type === 'textarea' ? (
         <textarea
           ref={textareaRef}

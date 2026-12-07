@@ -2,11 +2,17 @@
 // The browser editor and completed-PDF writer must share this map.
 export const APPLICATION_DOCUMENT_VERSION = 'lola-v1';
 /** @typedef {{page:number,x:number,y:number,width:number,height:number}} DocumentRect */
-/** @typedef {{key:string,label:string,type:string,rect?:DocumentRect,pdfRect?:DocumentRect,required?:boolean,requires?:string,maxLength?:number,signature?:boolean,trueText?:string,options?:Array<{value:string,label:string,rect:DocumentRect}>}} DocumentField */
+/** @typedef {{key:string,label:string,type:string,rect?:DocumentRect,pdfRect?:DocumentRect,required?:boolean,requires?:string,maxLength?:number,signature?:boolean,trueText?:string,choices?:string[],options?:Array<{value:string,label:string,rect:DocumentRect}>}} DocumentField */
 /** @typedef {{key:string,label:string,filename:string,restricted:boolean,optional?:boolean,step:number,task:number,fields:DocumentField[],template?:string,transcript?:string,version?:string}} ApplicationDocument */
 const rect = (x, y, width, height, page = 0) => ({ x, y, width, height, page });
 const text = (key, label, box, extra = {}) => ({ key, label, type: 'text', rect: box, ...extra });
 const date = (key, label, box, extra = {}) => ({ key, label, type: 'date', rect: box, ...extra });
+
+export function normalizeCanPerformDuties(value) {
+  // An unchecked legacy checkbox was also the default for an unanswered field.
+  return value === true || value === 'Yes' ? 'Yes' : value === 'No' ? 'No' : '';
+}
+
 const raceLabels = [
   'Hispanic or Latino',
   'White (not Hispanic or Latino)',
@@ -25,7 +31,7 @@ const documentDefinitions = [
     restricted: false, step: 3, task: 3,
     fields: [
       text('medInitials', "Medical policy — Applicant's Initials", rect(465, 102, 49, 12), { required: true, maxLength: 4 }),
-      { key: 'canPerformDuties', type: 'checkbox', label: 'I am able to perform the essential functions of the position, with or without reasonable accommodation.', rect: rect(358, 109, 57, 13), trueText: 'Yes' },
+      { key: 'canPerformDuties', type: 'select', label: 'Are you able to perform the essential functions of the position, with or without reasonable accommodation?', rect: rect(358, 109, 57, 13), choices: ['Yes', 'No'] },
       text('affiliations', 'Professional affiliations', rect(41, 149, 538, 14)),
       text('fcrInitials', "FCRA disclosure — Applicant's Initials", rect(465, 277, 49, 13), { required: true, maxLength: 4 }),
       text('knowEmployee', 'Do you know anyone presently working for our company?', rect(221, 318, 57, 13)),

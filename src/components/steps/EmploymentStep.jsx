@@ -22,19 +22,19 @@ export default function EmploymentStep({ formData, setFormData, onNext, onBack }
       >
         <div className="space-y-6">
           {formData.employment.map((job, i) => (
-            <div key={i} role="group" aria-labelledby={`${id}-employer-${i}`} className="bg-[#f8fafc] rounded-lg border border-brand-line p-4 sm:p-4">
-              <div className="flex items-center gap-2 mb-4">
-                <Briefcase className="w-4 h-4 text-bronze" />
-                <h4 id={`${id}-employer-${i}`} className="text-xs font-semibold text-brand">
+            <div key={i} role="group" aria-labelledby={`${id}-employer-${i}`} className="rounded-lg border border-brand-line bg-white">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-t-lg border-b border-brand-line bg-brand-soft px-4 py-3 sm:px-5">
+                <Briefcase aria-hidden="true" className="size-4 shrink-0 text-brand-muted" />
+                <h4 id={`${id}-employer-${i}`} className="text-sm font-semibold text-brand">
                   Employer {i + 1} of 3
                 </h4>
                 {i === 0 && (
-                  <span className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-full bg-bronze-soft text-bronze-dark border border-bronze-border">
+                  <span className="ml-auto text-xs text-brand-muted">
                     Most recent
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-4 sm:grid-cols-2 sm:p-5">
                 <FormField
                   label="Company Name"
                   value={job.company}

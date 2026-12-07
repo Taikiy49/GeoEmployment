@@ -765,62 +765,54 @@ export default function Application() {
 
           {/* Draft restored banner */}
           {draftRestored && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-              className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-5 py-3"
-            >
-              <RotateCcw aria-hidden="true" className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              <p className="text-xs text-blue-700 flex-1">
-                <strong>Your progress has been restored.</strong> Pick up right where you left off.
+            <div className="flex items-center gap-3 rounded-lg border border-brand-line bg-white px-4 py-1">
+              <RotateCcw aria-hidden="true" className="h-4 w-4 shrink-0 text-brand-muted" />
+              <p role="status" className="flex-1 text-sm text-brand">
+                Your progress has been restored.
               </p>
-              <button type="button" onClick={() => setDraftRestored(false)} aria-label="Dismiss restored progress message" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded text-blue-700 hover:bg-blue-100"><X aria-hidden="true" className="h-4 w-4" /></button>
-            </motion.div>
-          )}
-
-          {currentStep > 0 && (
-            <div className={requisition
-              ? 'flex flex-col gap-3 rounded-lg border border-brand-line bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'
-              : 'flex justify-end'}>
-              {requisition && (
-                <div className="min-w-0 break-words">
-                  <p className="text-sm font-bold text-brand">{requisition.title}</p>
-                  <p className="text-xs text-brand-muted">{requisition.department} · {requisition.office || 'Geolabs, Inc.'}</p>
-                </div>
-              )}
-              <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${requisition ? 'sm:justify-end' : 'justify-end'}`}>
-                <div role="status" aria-live="polite" aria-atomic="true" className="flex items-center gap-1.5 text-xs text-brand-muted">
-                  {savingRemotely
-                    ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
-                    : <Cloud aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${savedRemotely ? 'text-green-700' : ''}`} />}
-                  {saveMessage}
-                </div>
-                <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
-                  <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
-                </button>
-              </div>
-            </div>
-          )}
-
-          {fixingFromReview && currentStep !== FINAL_REVIEW_STEP && (
-            <div className="flex flex-col gap-2 rounded-lg border border-brand/25 bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs font-bold text-slate-900">Updating your application</p>
-                <p className="text-xs text-brand-muted">Return to the final review whenever you’re ready.</p>
-              </div>
-              <button
-                type="button"
-                onClick={returnToReview}
-                className="min-h-11 flex-shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover"
-              >
-                Return to final review
-              </button>
+              <button type="button" onClick={() => setDraftRestored(false)} aria-label="Dismiss restored progress message" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-brand-muted hover:bg-brand-soft"><X aria-hidden="true" className="h-4 w-4" /></button>
             </div>
           )}
 
           <div className="overflow-hidden rounded-lg border border-brand-line bg-white">
+            <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1 sm:px-6 ${currentStep > 0 ? 'border-b border-brand-line' : 'justify-end'}`}>
+              {currentStep > 0 && (
+                <>
+                  {requisition && (
+                    <div className="min-w-0 flex-1 basis-full break-words py-2 sm:basis-auto">
+                      <p className="text-sm font-bold text-brand">{requisition.title}</p>
+                      <p className="text-xs text-brand-muted">{[requisition.department, requisition.office || 'Geolabs, Inc.'].filter(Boolean).join(' · ')}</p>
+                    </div>
+                  )}
+                  <div role="status" aria-live="polite" aria-atomic="true" className="mr-auto flex items-center gap-1.5 py-1 text-xs text-brand-muted">
+                    {savingRemotely
+                      ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
+                      : <Cloud aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${savedRemotely ? 'text-green-700' : ''}`} />}
+                    {saveMessage}
+                  </div>
+                </>
+              )}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-0.5">
+                {currentStep > 0 && (
+                  <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-left text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus sm:px-2">
+                    <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
+                  </button>
+                )}
+                <AccessibilityToolbar targetSelector="#application-step-content" contentKey={`${currentStep}-${activeTask}`} />
+              </div>
+            </div>
+            {fixingFromReview && currentStep !== FINAL_REVIEW_STEP && (
+              <div className="flex flex-col gap-2 border-b border-brand-line bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <p className="text-xs font-bold text-slate-900">Updating your application</p>
+                <button
+                  type="button"
+                  onClick={returnToReview}
+                  className="min-h-11 flex-shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover"
+                >
+                  Return to final review
+                </button>
+              </div>
+            )}
             {currentStep > 0 && (
               <div className="border-b border-brand-line bg-slate-50/90 px-4 pb-2 pt-4 sm:px-6">
                 <Stepper
@@ -833,10 +825,7 @@ export default function Application() {
                 />
               </div>
             )}
-            <div className="flex justify-end px-4 pt-1 sm:px-6">
-              <AccessibilityToolbar targetSelector="#application-step-content" contentKey={`${currentStep}-${activeTask}`} />
-            </div>
-            <div className="px-5 pb-5 pt-1 sm:px-8 sm:pb-8 lg:px-10 lg:pb-10">
+            <div className="px-5 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-8">
               <StepShell stepKey={`${currentStep}-${activeTask}`}>
                 {renderStep()}
               </StepShell>
@@ -847,13 +836,10 @@ export default function Application() {
       <AppFooter />
       </div>
       {resumeLinkOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setResumeLinkOpen(false); }}>
-          <div ref={resumeDialogRef} role="dialog" aria-modal="true" aria-labelledby="continue-link-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" onMouseDown={event => { if (event.target === event.currentTarget) setResumeLinkOpen(false); }}>
+          <div ref={resumeDialogRef} role="dialog" aria-modal="true" aria-labelledby="continue-link-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-brand-line bg-white p-5 shadow-xl sm:p-6">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-hover">Save and continue later</p>
-                <h2 id="continue-link-title" className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">Email me a private link</h2>
-              </div>
+              <h2 id="continue-link-title" className="pt-2 text-xl font-semibold text-brand">Email me a private link</h2>
               <button type="button" onClick={() => setResumeLinkOpen(false)} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-brand-muted hover:bg-brand-soft hover:text-brand" aria-label="Close"><X aria-hidden="true" className="h-4 w-4" /></button>
             </div>
             {resumeLinkStatus === 'sent' ? (
@@ -867,9 +853,9 @@ export default function Application() {
             ) : (
               <form noValidate onSubmit={event => { event.preventDefault(); void emailContinueLink(); }}>
                 <p className="mt-3 text-xs leading-relaxed text-slate-600">We’ll securely save your current progress and email a private link that expires in 30 days. Do not forward the email—anyone with the link can access your saved application.</p>
-                <label htmlFor="continue-email" className="mt-5 block text-[11px] font-bold uppercase tracking-[0.1em] text-slate-700">Email address</label>
-                <input id="continue-email" type="email" value={resumeLinkEmail} onChange={event => setResumeLinkEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950 focus:border-brand focus:ring-brand/25" />
-                {resumeLinkError && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{resumeLinkError}</p>}
+                <label htmlFor="continue-email" className="mt-5 block text-sm font-semibold text-brand">Email address</label>
+                <input id="continue-email" name="email" type="email" spellCheck={false} value={resumeLinkEmail} onChange={event => setResumeLinkEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" aria-describedby={resumeLinkError ? 'continue-email-error' : undefined} aria-invalid={resumeLinkError ? true : undefined} className="mt-2 h-[52px] w-full rounded-lg border border-brand-line bg-white px-3 text-base text-brand focus:border-brand-focus" />
+                {resumeLinkError && <p id="continue-email-error" role="alert" className="mt-2 text-xs font-semibold text-red-700">{resumeLinkError}</p>}
                 <button type="submit" disabled={resumeLinkStatus === 'sending'} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-lg shadow-black/10 hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">
                   {resumeLinkStatus === 'sending' ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending private link…</> : <><Mail className="h-4 w-4" /> Email my link</>}
                 </button>

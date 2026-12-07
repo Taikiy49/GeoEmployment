@@ -138,6 +138,28 @@ for (const form of realForms) {
 }
 assert.equal(realForms.some(form => /disability/i.test(form.key)), false);
 const agreements = realForms.find(form => form.key === 'application-agreements');
+const agreementDefinition = APPLICATION_DOCUMENTS.find(definition => definition.key === agreements.key);
+const dutiesExamples = [];
+for (const [value, expected, label] of [
+  ['Yes', 'Yes', 'Yes'], ['No', 'No', 'No'], ['', '', 'Blank'],
+  [true, 'Yes', 'Legacy-True'], [false, '', 'Legacy-False'],
+]) {
+  const [example] = await buildApplicationDocumentPdfs({
+    ...application, applicationData: { ...application.applicationData, canPerformDuties: value },
+  }, `TEST-Duties-${label}`, { definitions: [agreementDefinition] });
+  const task = getDocument({ data: new Uint8Array(example.content), useSystemFonts: true });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const { items } = await page.getTextContent();
+    const answer = items.find(item => item.transform && item.transform[4] >= 358 && item.transform[4] <= 415
+      && Math.abs(item.transform[5] - 673) <= 2 && item.str.trim());
+    assert.equal(answer?.str.trim() || '', expected, `Duties answer must render correctly for ${label}.`);
+    if (answer) assert.ok(Math.abs(answer.transform[4] + answer.width / 2 - 386.5) < 1, 'Duties answer must be centered on the line.');
+  } finally {
+    await task.destroy();
+  }
+  dutiesExamples.push(example);
+}
 const placementTask = getDocument({ data: new Uint8Array(agreements.content), useSystemFonts: true });
 try {
   const page = await (await placementTask.promise).getPage(1);
@@ -152,7 +174,7 @@ try {
 }
 if (process.env.PDF_TEST_OUTPUT_DIR) {
   await mkdir(process.env.PDF_TEST_OUTPUT_DIR, { recursive: true });
-  for (const form of realForms) await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, form.filename), form.content);
+  for (const form of [...realForms, ...dutiesExamples]) await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, form.filename), form.content);
   await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, 'TEST-Long-Continuation.pdf'), long.content);
   await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, 'TEST-Unicode-Fallback.pdf'), fallbackForm.content);
   await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, 'TEST-Unicode-Continuation.pdf'), unicodeContinuation.content);

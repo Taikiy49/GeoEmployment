@@ -56,7 +56,7 @@ export const INITIAL_FORM_DATA = {
 
   // Medical
   medInitials: '',
-  canPerformDuties: false,
+  canPerformDuties: '',
   needsAccommodation: false,
 
   // Affiliations

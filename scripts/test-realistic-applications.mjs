@@ -77,6 +77,13 @@ const select = async (page, name, option) => {
   await control.click();
   await page.getByRole('option', { name: option, exact: true }).click();
 };
+const setEmploymentMonth = async (page, employer, name, year, month) => {
+  await employer.getByRole('button', { name, exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose month and year', exact: true });
+  await picker.getByRole('textbox', { name: 'Year', exact: true }).fill(String(year));
+  await picker.getByRole('button', { name: month, exact: true }).click();
+  await picker.waitFor({ state: 'hidden' });
+};
 const expectPaper = async (page, pages = 1) => {
   await page.waitForFunction(count => {
     const canvases = [...document.querySelectorAll('.document-paper-page canvas')];
@@ -187,10 +194,11 @@ try {
         await fill(group, {
           'Company Name': `${fixture.company} ${index}`, 'Company Address': `10 Test Way, ${fixture.city}, ${fixture.state}`,
           Phone: fixture.phone, 'Position / Title': fixture.jobTitle,
-          'Date Employed From': `${2023 - index}-01`, 'Date Employed To': index === 1 ? '' : `${2023 - index}-12`,
           'Primary Duties / Responsibilities': 'Recorded field observations.\nReviewed sample results and prepared project logs.',
           'Reason for Leaving': index === 1 ? 'Current role' : 'Career advancement', 'Supervisor Name / Title': 'Test Supervisor, Project Lead',
         });
+        await setEmploymentMonth(page, group, 'Date Employed From', 2023 - index, 'January');
+        if (index !== 1) await setEmploymentMonth(page, group, 'Date Employed To', 2023 - index, 'December');
       }
       await next(page);
       await checkPage(page, 'Education History');
@@ -227,9 +235,8 @@ try {
       await checkPage(page, 'Medical Information & Authorization');
       await expectPaper(page);
       await pdfField(page, 'medInitials').fill(fixture.initials);
-      const functions = page.locator('[data-document-field="canPerformDuties"]').locator('input, select');
-      if (await functions.evaluate(control => control.tagName) === 'SELECT') await functions.selectOption({ label: 'Yes' });
-      else await functions.check();
+      const functions = page.getByRole('combobox', { name: /^Are you able to perform the essential functions/ });
+      await functions.selectOption(fixture.selfIdentify ? 'Yes' : 'No');
       await next(page);
       await checkPage(page, 'Professional Affiliations');
       const affiliation = 'Synthetic Engineering Society';
@@ -293,7 +300,11 @@ try {
       assert.equal(stored.requisitionId, fixture.requisitionId || null);
       assert.equal(stored.firstName, fixture.firstName);
       assert.equal(stored.applicationData.affiliations, affiliation);
+      assert.equal(stored.applicationData.canPerformDuties, fixture.selfIdentify ? 'Yes' : 'No');
       assert.equal(stored.applicationData.employment.filter(job => job.company).length, 3);
+      assert.deepEqual(stored.applicationData.employment.map(job => [job.dateFrom, job.dateTo]), [
+        ['2022-01', ''], ['2021-01', '2021-12'], ['2020-01', '2020-12'],
+      ], 'Month picker must preserve the ISO month format and the blank end date for the current role.');
       assert.equal(stored.applicationData.education.filter(entry => entry.institution).length, fixture.selfIdentify ? 3 : 2);
       assert.equal(stored.applicationData.references.filter(item => item.name).length, 3);
       assert.equal(stored.eeoData.gender, fixture.selfIdentify ? 'Female' : '');

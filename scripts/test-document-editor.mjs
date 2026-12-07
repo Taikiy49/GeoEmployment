@@ -10,7 +10,7 @@ const browser = await chromium.launch({
   headless: true,
 });
 
-const field = (page, key) => page.locator(`[data-document-field="${key}"]`).locator('input, textarea').first();
+const field = (page, key) => page.locator(`[data-document-field="${key}"]`).locator('input, textarea, select').first();
 const progress = page => page.getByRole('navigation', { name: 'Application progress', exact: true });
 const editor = page => page.locator('.document-editor');
 const screenshotDirectory = 'tmp/simplified-document-review';
@@ -94,7 +94,7 @@ try {
     }), true, 'The bundled signature font must load in the real browser.');
     assert.equal(await field(page, 'drugTestAgreed').isChecked(), false, 'Typing a signature must never imply consent.');
     assert.equal(await editor(page).getByRole('button', { name: 'Review required acknowledgment', exact: true }).count(), 0);
-    assert.equal(await field(page, 'drugTestDate').getAttribute('type'), 'date', 'Dates retain their native platform picker.');
+    assert.equal(await field(page, 'drugTestDate').getAttribute('type'), 'date', 'Dates retain direct native date entry.');
     await assertAcknowledgmentOrder(page, 'drugTestAgreed');
     await field(page, 'drugTestAgreed').press('Space');
     assert.equal(await field(page, 'drugTestAgreed').isChecked(), true);
@@ -102,7 +102,28 @@ try {
     await field(page, 'drugTestSignature').press('Tab');
     assert.equal(await field(page, 'drugTestDate').evaluate(node => node === document.activeElement), true, 'Tab must focus the next enabled control.');
     assert.equal(await field(page, 'drugTestDate').inputValue(), '', 'Tab must not sign or enter a date.');
-    await field(page, 'drugTestDate').fill('2026-11-22');
+    await field(page, 'drugTestDate').fill('2026-10-07');
+    const drugCalendarTrigger = editor(page).getByRole('button', { name: 'Choose date for Date', exact: true });
+    if (hasTouch) await drugCalendarTrigger.tap();
+    else await drugCalendarTrigger.press('Enter');
+    const drugCalendar = page.getByRole('dialog', { name: 'Choose date', exact: true });
+    await drugCalendar.waitFor();
+    const calendarBounds = await drugCalendar.boundingBox();
+    assert.ok(calendarBounds.x >= 0 && calendarBounds.x + calendarBounds.width <= viewport.width + 1, 'The calendar portal must fit the viewport rather than the PDF scroll area.');
+    assert.ok(await field(page, 'drugTestDate').evaluate(input => {
+      const fieldBounds = input.getBoundingClientRect();
+      const paperBounds = input.closest('.document-paper-scroll').getBoundingClientRect();
+      return fieldBounds.left >= paperBounds.left && fieldBounds.right <= paperBounds.right;
+    }), 'Opening the calendar must reveal the whole date input on a horizontally scrolled PDF.');
+    await page.screenshot({ path: `${screenshotDirectory}/${viewport.width}-drug-date-calendar.png`, animations: 'disabled' });
+    await drugCalendar.getByRole('button', { name: /next month/i }).click();
+    const day22 = drugCalendar.locator('button[name="day"]').filter({ hasText: /^\s*22\s*$/ });
+    assert.match(await day22.getAttribute('aria-label'), /, \w+ 22, \d{4}$/);
+    if (hasTouch) await day22.tap();
+    else await day22.press('Enter');
+    await drugCalendar.waitFor({ state: 'hidden' });
+    await drugCalendarTrigger.and(page.locator(':focus')).waitFor();
+    assert.equal(await field(page, 'drugTestDate').inputValue(), '2026-11-22', 'The date selected in the calendar must populate the PDF overlay input.');
     await assertNoPageOverflow(page);
     await captureEditor(page, `${viewport.width}-drug-original`);
     assert.equal(await field(page, 'drugTestSignature').inputValue(), 'Document TEST');
@@ -119,6 +140,7 @@ try {
     await editor(page).waitFor();
     await paperReady(page);
     assert.equal(await field(page, 'drugTestSignature').inputValue(), 'Keyboard TEST', 'Reload must recover document answers from the existing draft.');
+    assert.equal(await field(page, 'drugTestDate').inputValue(), '2026-11-22', 'The date picked on the PDF must survive reloading the draft.');
     assert.equal(await field(page, 'drugTestAgreed').isChecked(), true);
     for (let repeat = 0; repeat < 3; repeat += 1) {
       await progress(page).getByRole('button', { name: /Optional self-ID$/ }).click();
@@ -183,14 +205,21 @@ try {
     await paperReady(page);
     assert.equal(await page.locator('[data-document-field="fcrInitials"] input').count(), 0, 'Medical task must not duplicate certification inputs.');
     await field(page, 'medInitials').fill('DT');
-    const dutiesCheckbox = field(page, 'canPerformDuties');
-    await dutiesCheckbox.check();
-    assert.ok(await dutiesCheckbox.evaluate(input => {
+    const dutiesSelect = page.getByRole('combobox', { name: /^Are you able to perform the essential functions/ });
+    assert.equal(await dutiesSelect.inputValue(), '', 'Unanswered is not No.');
+    assert.deepEqual(await dutiesSelect.locator('option').allTextContents(), ['Select', 'Yes', 'No']);
+    await dutiesSelect.selectOption('Yes');
+    assert.equal(await dutiesSelect.inputValue(), 'Yes');
+    await dutiesSelect.selectOption('No');
+    assert.equal(await dutiesSelect.inputValue(), 'No');
+    assert.ok(await dutiesSelect.evaluate(input => {
       const box = input.getBoundingClientRect();
       const line = input.parentElement.getBoundingClientRect();
       return Math.abs(box.x + box.width / 2 - (line.x + line.width / 2)) < 1
         && Math.abs(box.y + box.height / 2 - (line.y + line.height / 2)) < 1;
-    }), 'The medical checkbox must be centered within the original answer line overlay.');
+    }), 'The medical dropdown must be centered within the original answer line overlay.');
+    await dutiesSelect.scrollIntoViewIfNeeded();
+    await dutiesSelect.screenshot({ path: `${screenshotDirectory}/${viewport.width}-medical-dropdown.png` });
     await page.getByRole('checkbox', { name: /^I may require a reasonable accommodation/ }).check();
     await captureEditor(page, `${viewport.width}-medical-original`);
     await selectApplicationTask(page, 'Certification');
@@ -213,7 +242,10 @@ try {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('geolabs_application_general')));
     assert.equal(stored.medInitials, 'DT');
     assert.equal(stored.needsAccommodation, true);
-    assert.equal(stored.canPerformDuties, true);
+    assert.equal(stored.canPerformDuties, 'No');
+    await selectApplicationTask(page, 'Medical authorization');
+    await paperReady(page);
+    assert.equal(await dutiesSelect.inputValue(), 'No', 'Returning to the document must preserve an explicit No.');
     assert.equal(stored.knowEmployee, 'Yes');
     assert.equal(stored.knowEmployeeName, 'Example Employee');
     assert.equal(stored.eeoName, 'Document TEST');
@@ -222,7 +254,7 @@ try {
     assert.equal(stored.drugTestSignature, 'Keyboard TEST');
     assert.equal(stored.vetSignature, 'Document TEST');
     assert.equal(stored.veteranStatus, 'noAnswer');
-    for (const key of ['drugTestDate', 'eeoDate', 'vetDate', 'certificationDate']) assert.equal(stored[key], '2026-11-22', `${key} must preserve the date entered through the native input.`);
+    for (const key of ['drugTestDate', 'eeoDate', 'vetDate', 'certificationDate']) assert.equal(stored[key], '2026-11-22', `${key} must preserve the entered date.`);
     assert.equal(await page.getByRole('button', { name: /disability form/i }).count(), 0);
     assert.deepEqual(errors, [], 'No uncaught browser errors are allowed.');
     await context.close();
@@ -247,7 +279,7 @@ try {
   assert.equal(await field(page, 'eeoName').inputValue(), 'Recovery TEST', 'Preview recovery must preserve saved answers.');
   assert.equal(await page.getByRole('alert').count(), 0, 'A successful retry must clear the error.');
   await context.close();
-  console.log('Document editor passed: desktop/mobile original pages, single navigation, accessible transcripts, native dates, keyboard focus, draft and PDF retry recovery, voluntary blank and decline options, accommodation, and no disability (no mail sent).');
+  console.log('Document editor passed: desktop/mobile original pages, single navigation, accessible transcripts, typed dates and calendar selection, keyboard focus, draft and PDF retry recovery, voluntary blank and decline options, accommodation, and no disability (no mail sent).');
 } finally {
   await browser.close();
 }

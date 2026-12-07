@@ -82,13 +82,13 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${baseUrl}/apply`);
+  await page.getByRole('region', { name: 'Current application section', exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Skip to main content' }).count(), 1);
   const tools = page.getByRole('region', { name: 'Application accessibility tools' });
-  const read = () => tools.getByRole('button', { name: 'Read this section aloud', exact: true });
+  const read = () => tools.getByRole('button', { name: 'Read aloud', exact: true });
   const spokenCount = () => page.evaluate(() => window.__speechHarness.utterances.length);
 
   // Check visible state against stale defaults, hidden instructions and options.
-  await page.getByRole('region', { name: 'Current application section', exact: true }).waitFor();
   await page.evaluate(() => {
     const fixture = document.createElement('div');
     fixture.innerHTML = '<label>Test response<textarea>OLD_TEXTAREA_ANSWER</textarea></label>'
@@ -128,7 +128,7 @@ try {
   assert.equal(await spokenCount(), pausedIndex + 2, 'Resume must continue after a paused chunk boundary.');
   await tools.getByRole('button', { name: 'Pause', exact: true }).click();
   const previousIndex = (await spokenCount()) - 1;
-  await tools.getByRole('button', { name: 'Restart this section', exact: true }).click();
+  await tools.getByRole('button', { name: 'Restart reading', exact: true }).click();
   const restartedCount = await spokenCount();
   await page.evaluate((index) => {
     window.__speechHarness.finish(index);

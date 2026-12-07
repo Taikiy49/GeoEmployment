@@ -178,7 +178,7 @@ export default function AccessibilityToolbar({ targetSelector, contentKey }) {
     }
   }, [state]);
 
-  const primaryLabel = state === 'idle' ? 'Read this section aloud' : 'Restart this section';
+  const primaryLabel = state === 'idle' ? 'Read aloud' : 'Restart reading';
 
   return (
     <section

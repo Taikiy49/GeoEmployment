@@ -107,6 +107,107 @@ try {
     headless: true,
   });
 
+  for (const width of [1440, 390]) {
+    await scenario('application date calendar keeps typing, keyboard focus, clearing, and saved dates in sync', width, async page => {
+      await selectApplicationTask(page, 'Position');
+      const dateInput = page.getByLabel(/^Date of Application/);
+      const trigger = page.getByRole('button', { name: 'Choose date for Date of Application', exact: true });
+      const calendar = page.getByRole('dialog', { name: 'Choose date', exact: true });
+      const open = async () => {
+        if (width < 500) await trigger.tap();
+        else await trigger.press('Enter');
+        await calendar.waitFor();
+        const bounds = await calendar.boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'Date calendar must stay within the screen width.');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      };
+      const day = number => calendar.locator('button[name="day"]').filter({ hasText: new RegExp(`^\\s*${number}\\s*$`) });
+      const previous = calendar.getByRole('button', { name: /previous month/i });
+      const clear = calendar.getByRole('button', { name: 'Clear date', exact: true });
+
+      await dateInput.fill('2024-01-15');
+      await open();
+      await previous.click();
+      await previous.press('Escape');
+      await calendar.waitFor({ state: 'hidden' });
+      await trigger.and(page.locator(':focus')).waitFor();
+      assert.equal(await dateInput.inputValue(), '2024-01-15', 'Dismissing an explored month must not change the date.');
+
+      await open();
+      assert.equal(await day(15).getAttribute('aria-selected'), 'true', 'Opening the calendar shows the typed date as selected.');
+      await previous.click();
+      if (width < 500) await day(21).tap();
+      else await day(21).press('Enter');
+      await calendar.waitFor({ state: 'hidden' });
+      await trigger.and(page.locator(':focus')).waitFor();
+      assert.equal(await dateInput.inputValue(), '2023-12-21', 'Choosing a day in the previous calendar year should store the correct date.');
+      await page.reload();
+      assert.equal(await dateInput.inputValue(), '2023-12-21', 'The calendar selection must survive draft reload.');
+      await open();
+      await clear.click();
+      await calendar.waitFor({ state: 'hidden' });
+      assert.equal(await dateInput.inputValue(), '', 'Clearing the calendar should clear the date input.');
+    });
+
+    await scenario('employment month picker fits, preserves dates, and clears a current role end date', width, async page => {
+      await navigate(page, 'Experience');
+      const employer = page.getByRole('group', { name: 'Employer 1 of 3', exact: true });
+      const start = employer.getByRole('button', { name: 'Date Employed From', exact: true });
+      const end = employer.getByRole('button', { name: 'Date Employed To', exact: true });
+      const picker = page.getByRole('dialog', { name: 'Choose month and year', exact: true });
+      const year = picker.getByRole('textbox', { name: 'Year', exact: true });
+      const month = name => picker.getByRole('button', { name, exact: true });
+      const open = async trigger => {
+        if (width < 500) await trigger.tap();
+        else await trigger.press('Enter');
+        await picker.waitFor();
+        const bounds = await picker.boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'Picker must stay within the viewport.');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      };
+      const focusRestored = trigger => trigger.and(page.locator(':focus')).waitFor();
+      const savedEmployment = () => page.evaluate(() => JSON.parse(localStorage.getItem('geolabs_application_general')).employment[0]);
+
+      await open(start);
+      await year.fill('202');
+      assert.equal(await month('January').isEnabled(), false, 'A partial year must not be committed as a date.');
+      await year.fill('2021');
+      await picker.getByRole('button', { name: 'Previous year', exact: true }).click();
+      assert.equal(await year.inputValue(), '2020');
+      await picker.getByRole('button', { name: 'Next year', exact: true }).click();
+      assert.equal(await year.inputValue(), '2021');
+      if (width < 500) await month('January').tap();
+      else await month('January').press('Enter');
+      await picker.waitFor({ state: 'hidden' });
+      await focusRestored(start);
+      assert.equal((await savedEmployment()).dateFrom, '2021-01');
+
+      await open(end);
+      await year.fill('2022');
+      await month('December').click();
+      await picker.waitFor({ state: 'hidden' });
+      assert.equal((await savedEmployment()).dateTo, '2022-12');
+
+      await page.reload();
+      await open(start);
+      assert.equal(await year.inputValue(), '2021');
+      assert.equal(await month('January').getAttribute('aria-pressed'), 'true', 'Reopening a saved date must highlight its month.');
+      await year.fill('1999');
+      await year.press('Escape');
+      await picker.waitFor({ state: 'hidden' });
+      await focusRestored(start);
+      assert.equal((await savedEmployment()).dateFrom, '2021-01', 'Escape must not save an uncommitted year.');
+      await open(end);
+      assert.equal(await year.inputValue(), '2022');
+      await picker.getByRole('button', { name: 'Clear date', exact: true }).click();
+      await picker.waitFor({ state: 'hidden' });
+      assert.equal((await savedEmployment()).dateTo, '');
+      await page.reload();
+      await open(end);
+      assert.equal(await picker.getByRole('button', { name: 'Clear date', exact: true }).count(), 0);
+    });
+  }
+
   await scenario('keyboard file picker, size boundary, unsupported drop, and attachment recovery', 1440, async page => {
     await chooseFile(page, { name: 'Exactly-2-MiB.txt', mimeType: 'text/plain', buffer: Buffer.alloc(MAX_RESUME_BYTES, 0x41) }, true);
     await attachSuccess(page).waitFor();

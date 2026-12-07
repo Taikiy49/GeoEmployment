@@ -13,9 +13,16 @@ const LEGACY_SELF_ID_VALUES = {
 };
 
 function validateDocumentResponse(field, value) {
-  // Optional self-identification remains optional. No response is not a
-  // negative response, and a client may explicitly clear a previous choice.
+  // No response is not a negative response, and a client may explicitly clear
+  // a previous choice.
   if (value === undefined || value === null || value === '') return;
+  if (field.type === 'select') {
+    // Older clients posted this answer as a checkbox. Accept both booleans
+    // without rewriting stored/fingerprinted submissions from those clients.
+    if (field.key === 'canPerformDuties' && typeof value === 'boolean') return;
+    if (!field.choices.includes(value)) throw new Error(`Choose one of the listed options for ${field.label}, or leave it blank.`);
+    return;
+  }
   if (field.type === 'checkbox') {
     if (typeof value !== 'boolean') throw new Error(`Invalid ${field.label} response.`);
     return;

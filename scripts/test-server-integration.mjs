@@ -95,7 +95,8 @@ try {
     { applicationDate: '' }, { applicationDate: '2026-02-30' }, { applicationDate: '10000-12-01' },
     { certificationDate: '10000-12-01' }, { drugTestDate: '0000-12-01' },
     { eeoName: { unexpected: 'object' } }, { affiliations: ['not', 'text'] },
-    { knowEmployeeName: 42 }, { canPerformDuties: 'false' },
+    { knowEmployeeName: 42 }, { canPerformDuties: 'false' }, { canPerformDuties: 'Maybe' },
+    { canPerformDuties: 1 }, { canPerformDuties: ['Yes'] },
     { eeoDate: '2026-02-30' }, { vetDate: 'tomorrow' },
     { vetSignature: 'Invalid\u0000name' }, { veteranStatus: 'unlisted' },
   ]) {

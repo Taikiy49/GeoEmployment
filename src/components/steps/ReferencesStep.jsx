@@ -23,12 +23,12 @@ export default function ReferencesStep({ formData, setFormData, onNext, onBack }
       >
         <div className="space-y-5">
           {formData.references.map((ref, i) => (
-            <div key={i} role="group" aria-labelledby={`${id}-reference-${i}`} className="bg-[#f8fafc] rounded-lg border border-brand-line p-4 sm:p-4">
-              <div className="flex items-center gap-2 mb-4">
-                <Users className="w-4 h-4 text-bronze" />
-                <h4 id={`${id}-reference-${i}`} className="text-xs font-semibold text-brand">Reference {i + 1} of 3</h4>
+            <div key={i} role="group" aria-labelledby={`${id}-reference-${i}`} className="rounded-lg border border-brand-line bg-white">
+              <div className="flex items-center gap-2.5 rounded-t-lg border-b border-brand-line bg-brand-soft px-4 py-3 sm:px-5">
+                <Users aria-hidden="true" className="size-4 shrink-0 text-brand-muted" />
+                <h4 id={`${id}-reference-${i}`} className="text-sm font-semibold text-brand">Reference {i + 1} of 3</h4>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-4 sm:grid-cols-2 sm:p-5">
                 <FormField
                   label="Full Name"
                   value={ref.name}
@@ -58,8 +58,9 @@ export default function ReferencesStep({ formData, setFormData, onNext, onBack }
             </div>
           ))}
         </div>
-        <div className="mt-5 rounded-xl border border-brand/20 bg-brand-soft p-4">
-          <p className="text-xs leading-relaxed text-slate-700">
+        <div className="rounded-lg border border-brand-line bg-brand-soft p-4 sm:p-5">
+          <h4 className="mb-2 text-sm font-semibold text-brand">Reference authorization</h4>
+          <p className="max-w-[70ch] text-sm leading-relaxed text-brand">
             {REFERENCE_AUTHORIZATION_TEXT}
           </p>
           <div className="mt-3 max-w-[12rem]">

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { getApplicationDocument } from '../../../shared/application-documents.js';
+import { getApplicationDocument, normalizeCanPerformDuties } from '../../../shared/application-documents.js';
+import ApplicationDateField from './ApplicationDateField';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './document-editor.css';
 
@@ -139,7 +140,24 @@ export default function DocumentEditor({ documentKey, formData, setFormData, fie
       </label>;
     });
     if (!field.rect || field.rect.page !== pageNumber) return null;
-    if (!active) return <span key={field.key} style={boxStyle(field.rect)} className="document-paper-value">{field.type === 'checkbox' ? formData[field.key] ? field.trueText || 'X' : '' : formData[field.key] || ''}</span>;
+    const value = field.key === 'canPerformDuties' ? normalizeCanPerformDuties(formData[field.key]) : formData[field.key];
+    if (!active) return <span key={field.key} style={boxStyle(field.rect)} className="document-paper-value">{field.type === 'checkbox' ? value ? field.trueText || 'X' : '' : value || ''}</span>;
+    if (field.type === 'select') return (
+      <div key={field.key} style={boxStyle(field.rect)} className="document-paper-field document-paper-select" data-document-field={field.key}>
+        <label className="sr-only" htmlFor={fieldId}>{field.label}</label>
+        <select id={fieldId} name={field.key} value={value || ''} required={field.required} onChange={event => update(field.key, event.target.value)}>
+          <option value="">Select</option>
+          {field.choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+        </select>
+      </div>
+    );
+    if (field.type === 'date') return (
+      <div key={field.key} style={boxStyle(field.rect)} className="document-paper-field" data-document-field={field.key}>
+        <label className="sr-only" htmlFor={fieldId}>{field.label}</label>
+        <ApplicationDateField compact id={fieldId} name={field.key} label={field.label} value={value}
+          onValueChange={next => update(field.key, next)} required={field.required} />
+      </div>
+    );
     return <div key={field.key} style={boxStyle(field.rect)} className={`document-paper-field ${field.type === 'checkbox' ? 'document-paper-boolean' : ''}`} data-document-field={field.key}>
       <label className="sr-only" htmlFor={fieldId}>{field.label}</label>
       <input id={fieldId} name={field.key} type={field.type} value={field.type === 'checkbox' ? undefined : formData[field.key] || ''} checked={field.type === 'checkbox' ? Boolean(formData[field.key]) : undefined}

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { buildApplicationDocx } from './generate-application-docx.js';
 import { convertDocxToPdf } from './convert-docx-to-pdf.js';
 import { buildApplicationDocumentPdfs } from './fill-application-documents.js';
+import { normalizeCanPerformDuties } from '../shared/application-documents.js';
 
 const HR_RECIPIENTS = (
   process.env.HR_APPLICATION_EMAIL
@@ -136,7 +137,7 @@ const historyCards = (items, render) => {
   ].join('');
 
   const complianceRows = [
-    row('Can perform essential duties', yesNo(data.canPerformDuties)),
+    row('Can perform essential duties', text(normalizeCanPerformDuties(data.canPerformDuties))),
     row('Accommodation requested', yesNo(data.needsAccommodation)),
     row('Reference authorization', present(data.certifyInitials) ? `Acknowledged by ${text(data.certifyInitials)}` : 'Not provided'),
     row('Employment certification', data.certificationAgreed ? `Signed by ${text(data.certificationSignature)} on ${text(data.certificationDate)}` : 'Not signed'),

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PDFDocument, PDFName, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { APPLICATION_DOCUMENTS } from '../shared/application-documents.js';
+import { APPLICATION_DOCUMENTS, normalizeCanPerformDuties } from '../shared/application-documents.js';
 
 const INK = rgb(0, 0, 0);
 const MIN_TEXT_SIZE = 8;
@@ -69,10 +69,22 @@ function wrapText(text, font, size, width) {
   return lines;
 }
 
-function drawLines(page, lines, font, size, rectangle) {
+function drawLines(page, lines, font, size, rectangle, centered) {
+  const y = page.getHeight() - rectangle.y - size - 1;
+  if (centered) {
+    for (const [index, line] of lines.entries()) {
+      if (!line) continue;
+      page.drawText(line, {
+        x: rectangle.x + (rectangle.width - font.widthOfTextAtSize(line, size)) / 2,
+        y: y - index * size * 1.2,
+        size, font, color: INK,
+      });
+    }
+    return;
+  }
   page.drawText(lines.join('\n'), {
     x: rectangle.x + 1,
-    y: page.getHeight() - rectangle.y - size - 1,
+    y,
     size, font, lineHeight: size * 1.2, color: INK,
   });
 }
@@ -88,7 +100,7 @@ function drawResponse(document, field, value, font, continuation) {
     const lines = wrapText(text, font, size, width);
     if (lines.length * size * 1.2 <= height
         && lines.every(line => font.widthOfTextAtSize(line, size) <= width)) {
-      drawLines(page, lines, font, size, rectangle);
+      drawLines(page, lines, font, size, rectangle, field.type === 'select');
       return;
     }
   }
@@ -96,7 +108,7 @@ function drawResponse(document, field, value, font, continuation) {
   // silently clip a name or response to force it into the paper form's space.
   const marker = 'See continuation';
   if (font.widthOfTextAtSize(marker, MIN_TEXT_SIZE) <= width && MIN_TEXT_SIZE * 1.2 <= height) {
-    drawLines(page, [marker], font, MIN_TEXT_SIZE, rectangle);
+    drawLines(page, [marker], font, MIN_TEXT_SIZE, rectangle, field.type === 'select');
   }
   continuation.push({ label: field.label, text, font });
 }
@@ -184,6 +196,9 @@ export async function buildApplicationDocumentPdfs(application, safeApplicantNam
       if (field.type === 'radio') {
         const selected = field.options?.find(option => option.value === value);
         if (selected) drawCheck(document, selected.rect, field.label);
+      } else if (field.type === 'select') {
+        const selected = field.key === 'canPerformDuties' ? normalizeCanPerformDuties(value) : value;
+        if (field.choices.includes(selected)) drawResponse(document, field, selected, font, continuation);
       } else if (field.type === 'checkbox') {
         if (value === true) {
           if (field.trueText) drawResponse(document, field, field.trueText, font, continuation);

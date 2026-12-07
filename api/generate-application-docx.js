@@ -37,6 +37,7 @@ import {
   WORK_ELIGIBILITY_TEXT,
 } from '../src/lib/legalTexts.js';
 import { getEducationLevelLabel } from '../src/lib/educationOptions.js';
+import { normalizeCanPerformDuties } from '../shared/application-documents.js';
 
 const NAVY = '111923';
 const BRONZE = 'A65F2A';
@@ -459,7 +460,7 @@ export async function buildApplicationDocx(application, options = {}) {
     responseTable([["Applicant's Initials", data.medInitials]]),
     subheading('Ability to Perform Essential Job Functions'),
     body(ESSENTIAL_FUNCTIONS_QUESTION),
-    body(checkedAnswer(data.canPerformDuties, 'I am able to perform the essential functions of the position for which I am applying, with or without reasonable accommodation.')),
+    body(`Answer: ${normalizeCanPerformDuties(data.canPerformDuties) || empty}`),
     body(checkedAnswer(data.needsAccommodation, 'I may require a reasonable accommodation to perform the essential functions of the position for which I am applying. (If selected, HR may contact you to discuss specific accommodations.)')),
     body('Do not include medical diagnoses or detailed health history here. Specific accommodation needs may be discussed confidentially with HR after a conditional offer is made.', { italics: true }),
   );

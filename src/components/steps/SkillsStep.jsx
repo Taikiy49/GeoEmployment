@@ -12,8 +12,8 @@ export default function SkillsStep({ formData, setFormData, onNext, onBack }) {
         title="Professional Skills"
         description="Describe your professional skills, tools, software proficiencies, certifications, and relevant experience."
       >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-5 sm:space-y-6">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <FormField
               label="Years of Relevant Experience"
               value={formData.skillsYearsExperience}
@@ -28,31 +28,31 @@ export default function SkillsStep({ formData, setFormData, onNext, onBack }) {
               placeholder="e.g., Geotechnical, field testing, drafting"
             />
           </div>
-          <FormField
-            label="Technical Skills & Field / Lab Tools"
-            type="textarea"
-            value={formData.skillsTechnical}
-            onChange={(v) => update('skillsTechnical', v)}
-            rows={4}
-            placeholder="e.g., soil classification, compaction testing, drilling support, construction observation…"
-            hint="Include field procedures, laboratory tests, inspection tasks, and hands-on technical skills."
-          />
-          <FormField
-            label="Certifications & Licenses"
-            type="textarea"
-            value={formData.certifications}
-            onChange={(v) => update('certifications', v)}
-            rows={3}
-            placeholder="e.g., 40-Hour HAZWOPER, OSHA 30, PE License..."
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 border-t border-brand-line pt-5 sm:gap-y-5 lg:grid-cols-2">
+            <FormField
+              label="Technical Skills & Field / Lab Tools"
+              type="textarea"
+              value={formData.skillsTechnical}
+              onChange={(v) => update('skillsTechnical', v)}
+              rows={4}
+              placeholder="e.g., soil classification, compaction testing, drilling support, construction observation…"
+              hint="Include field procedures, laboratory tests, inspection tasks, and hands-on technical skills."
+            />
+            <FormField
+              label="Certifications & Licenses"
+              type="textarea"
+              value={formData.certifications}
+              onChange={(v) => update('certifications', v)}
+              rows={4}
+              placeholder="e.g., 40-Hour HAZWOPER, OSHA 30, PE License…"
+            />
             <FormField
               label="Field / Lab Experience"
               type="textarea"
               value={formData.fieldLabExperience}
               onChange={(v) => update('fieldLabExperience', v)}
               rows={3}
-              placeholder="Describe relevant field or laboratory experience..."
+              placeholder="Describe relevant field or laboratory experience…"
             />
             <FormField
               label="Computer / Software Proficiency"
@@ -60,7 +60,7 @@ export default function SkillsStep({ formData, setFormData, onNext, onBack }) {
               value={formData.computerSkills}
               onChange={(v) => update('computerSkills', v)}
               rows={3}
-              placeholder="e.g., Microsoft Office, Python, ArcGIS, R..."
+              placeholder="e.g., Microsoft Office, Python, ArcGIS, R…"
             />
             <FormField
               label="Communication & Team Skills"
@@ -70,16 +70,16 @@ export default function SkillsStep({ formData, setFormData, onNext, onBack }) {
               rows={3}
               placeholder="e.g., report writing, contractor communication, teamwork, safety awareness…"
             />
+            <FormField
+              label="Additional Skills Summary"
+              type="textarea"
+              value={formData.skillsSummary}
+              onChange={(v) => update('skillsSummary', v)}
+              rows={3}
+              placeholder="Other relevant skills not already listed above"
+              hint="Avoid repeating technical, software, or communication skills already entered in the fields above."
+            />
           </div>
-          <FormField
-            label="Additional Skills Summary"
-            type="textarea"
-            value={formData.skillsSummary}
-            onChange={(v) => update('skillsSummary', v)}
-            rows={3}
-            placeholder="Other relevant skills not already listed above"
-            hint="Avoid repeating technical, software, or communication skills already entered in the fields above."
-          />
         </div>
       </FormSection>
 

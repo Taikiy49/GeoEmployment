@@ -21,7 +21,7 @@ const data = {
   certificationAgreed: true, certificationSignature: 'TEST Pipeline', certificationDate: '2026-11-22',
   drugTestAgreed: true, drugTestSignature: 'TEST Pipeline', drugTestDate: '2026-11-22',
   eeoName: 'TEST Pipeline', eeoDate: '2026-11-22', vetSignature: 'TEST Pipeline', vetDate: '2026-11-22',
-  canPerformDuties: true, affiliations: 'Synthetic Engineering Society',
+  canPerformDuties: 'No', affiliations: 'Synthetic Engineering Society',
   employment: [], education: [], references: [],
 };
 const application = normalizeSubmission({
@@ -30,6 +30,12 @@ const application = normalizeSubmission({
   resumeAttachment: { filename: 'TEST-Pipeline-Resume.txt', type: 'text/plain', content: Buffer.from('Synthetic test resume.').toString('base64') },
 });
 const affiliationRow = html => html.match(/Professional affiliations \/ memberships<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/)?.[1];
+const dutiesRow = html => html.match(/Can perform essential duties<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/)?.[1];
+for (const [value, expected] of [['Yes', 'Yes'], ['No', 'No'], ['', 'Not provided'], [true, 'Yes'], [false, 'Not provided']]) {
+  const variant = normalizeSubmission({ ...application, applicationData: { ...data, canPerformDuties: value } });
+  assert.equal(variant.applicationData.canPerformDuties, value, 'Validation must preserve explicit and legacy response values.');
+  assert.equal(dutiesRow(buildHrEmail(variant)), expected);
+}
 assert.equal(affiliationRow(buildHrEmail(application)), data.affiliations, 'HR email must include the field applicants actually fill out.');
 const legacyOrganizations = { ...application, applicationData: { ...data, affiliations: '', professionalOrgs: 'Legacy Engineering Association' } };
 assert.equal(affiliationRow(buildHrEmail(legacyOrganizations)), 'Legacy Engineering Association', 'Older organization responses must remain visible.');
@@ -49,6 +55,7 @@ const handler = createSubmissionHandler({ deliver: async message => {
   if (messages.length === 0) {
     assert.deepEqual(message.to, ['employment@geolabs.net', 'tyamashita@geolabs.net']);
     assert.equal(affiliationRow(message.html), data.affiliations, 'The actual HR delivery must include the applicant affiliation response.');
+    assert.equal(dutiesRow(message.html), data.canPerformDuties, 'HR delivery must not confuse explicit No with no response.');
     for (const file of saved) assert.equal(message.attachments.find(item => item.filename === file.filename).content, file.content);
     assert.equal(message.attachments.length, 7, 'HR package includes logo, five PDFs and supplied resume.');
   } else {
@@ -87,6 +94,7 @@ try {
     if (['complete-application', 'application-agreements'].includes(file.key)) {
       assert.ok(text.includes(data.affiliations.toLowerCase()), `${file.key} must include the same affiliation response as the HR email.`);
     }
+    if (file.key === 'complete-application') assert.match(text, /reasonable accommodation\? answer: no\b/);
     pages[file.key] = (await PDFDocument.load(bytes)).getPageCount();
     if (process.env.PDF_TEST_OUTPUT_DIR) await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, file.filename), bytes);
   }

@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '../../components/admin/AdminLayout';
 import DeliveryStatus from '../../components/admin/DeliveryStatus';
 import { StageBadge } from './Dashboard';
+import { normalizeCanPerformDuties } from '../../../shared/application-documents.js';
 
 const STAGES = ['applied', 'under_review', 'phone_screen', 'interview', 'offer', 'hired', 'rejected', 'withdrawn'];
 const STAGE_LABELS = {
@@ -294,7 +295,7 @@ export default function ApplicationDetail() {
               <div className="grid grid-cols-2 gap-3">
                 <DataRow label="Reference Authorization Initials" value={formData.certifyInitials || '—'} />
                 <DataRow label="Medical Disclosure Initials" value={formData.medInitials || '—'} />
-                <DataRow label="Can Perform Duties (ADA)" value={formData.canPerformDuties === true ? 'Yes' : formData.canPerformDuties === false ? 'No' : '—'} />
+                <DataRow label="Can Perform Duties (ADA)" value={normalizeCanPerformDuties(formData.canPerformDuties) || '—'} />
                 <DataRow label="Accommodation Requested" value={formData.needsAccommodation === true ? 'Yes' : formData.needsAccommodation === false ? 'No' : '—'} />
                 <DataRow label="Certification Agreed" value={formData.certificationAgreed ? 'Yes' : 'No'} />
                 <DataRow label="Electronic Signature" value={formData.certificationSignature || '—'} />
