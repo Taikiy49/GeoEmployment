@@ -25,6 +25,8 @@ DESIGN.md records the official GeoWeb identity and product-density adaptations. 
 
 StepShell immediately replaces keyed tasks and moves focus/scroll once after mount. No section fade-out/fade-in, duplicate IDs or outgoing interactive controls. Editing values must not steal focus. Grouped tasks retain their navigation and previously entered values. Phone navigation brings the incoming form into view; desktop returns to top.
 
+Original forms follow the same application section/task navigation as the rest of the form. The PDF editor does not duplicate these controls or add a separate clear-selection footer.
+
 Public routes remain independent of administrator session lookup; protected routes wait and fail closed. Internal home/confirmation-return links use client-side routing. Job loading ignores unmounted responses and times out safely. Original search and filter appearance/behavior is restored.
 
 Continue-link dialog preserves focus trap, Escape, focus restoration, inert background, scroll lock, bounded height and errors. No actual message is reported sent until confirmed by the API. Autosave does not imply server storage without a secure draft.

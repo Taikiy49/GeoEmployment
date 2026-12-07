@@ -6,7 +6,7 @@ import DocumentEditor from '../app/DocumentEditor';
 
 const MEDICAL_FIELDS = ['medInitials', 'canPerformDuties'];
 
-export default function MedicalStep({ formData, setFormData, onNext, onBack, onDocumentChange }) {
+export default function MedicalStep({ formData, setFormData, onNext, onBack }) {
   const id = useId();
 
   return (
@@ -16,7 +16,7 @@ export default function MedicalStep({ formData, setFormData, onNext, onBack, onD
         description="This section outlines Geolabs, Inc.'s pre-employment and ongoing physical examination and testing policy."
       >
         <div className="space-y-6">
-          <DocumentEditor documentKey="application-agreements" fieldKeys={MEDICAL_FIELDS} formData={formData} setFormData={setFormData} onDocumentChange={onDocumentChange} />
+          <DocumentEditor documentKey="application-agreements" fieldKeys={MEDICAL_FIELDS} formData={formData} setFormData={setFormData} />
           <div className="space-y-3 rounded-lg border border-brand-line bg-brand-soft p-4">
             <h3 className="text-sm font-semibold text-gray-900">Accommodation requests</h3>
             <div className="flex min-h-11 items-start gap-3">

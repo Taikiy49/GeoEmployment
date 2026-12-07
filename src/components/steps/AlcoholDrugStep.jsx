@@ -2,7 +2,7 @@ import React from 'react';
 import NavigationButtons from '../app/NavigationButtons';
 import DocumentEditor from '../app/DocumentEditor';
 
-export default function AlcoholDrugStep({ formData, setFormData, onNext, onBack, onDocumentChange }) {
+export default function AlcoholDrugStep({ formData, setFormData, onNext, onBack }) {
   return (
     <div className="space-y-6">
       <div>
@@ -11,7 +11,7 @@ export default function AlcoholDrugStep({ formData, setFormData, onNext, onBack,
           To be completed by all applicants for all positions. Please review the statement below and sign to acknowledge your understanding and agreement.
         </p>
       </div>
-      <DocumentEditor documentKey="alcohol-drug-agreement" formData={formData} setFormData={setFormData} onDocumentChange={onDocumentChange} />
+      <DocumentEditor documentKey="alcohol-drug-agreement" formData={formData} setFormData={setFormData} />
       <NavigationButtons onBack={onBack} onNext={onNext} />
     </div>
   );

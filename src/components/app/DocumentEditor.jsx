@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { APPLICATION_DOCUMENTS, getApplicationDocument } from '../../../shared/application-documents.js';
+import { getApplicationDocument } from '../../../shared/application-documents.js';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './document-editor.css';
 
@@ -41,7 +41,7 @@ function PdfPage({ pdf, number, children, onError }) {
 
 const boxStyle = box => ({ left: `${box.x / 612 * 100}%`, top: `${box.y / 792 * 100}%`, width: `${box.width / 612 * 100}%`, height: `${box.height / 792 * 100}%` });
 
-export default function DocumentEditor({ documentKey, formData, setFormData, onDocumentChange = undefined, fieldKeys = undefined }) {
+export default function DocumentEditor({ documentKey, formData, setFormData, fieldKeys = undefined }) {
   const definition = getApplicationDocument(documentKey);
   const id = useId().replace(/:/g, '');
   const [transcript, setTranscript] = useState(null);
@@ -50,7 +50,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, onD
   const [attempt, setAttempt] = useState(0);
   const pdf = loadedPdf?.template === definition.template && loadedPdf?.attempt === attempt ? loadedPdf.document : null;
   const fields = definition.fields.filter(field => !fieldKeys || fieldKeys.includes(field.key));
-  const clearableFields = fields.filter(field => field.type === 'radio' && !field.options.some(option => option.value === 'noAnswer'));
   const update = (key, value) => setFormData(previous => ({ ...previous, [key]: value }));
 
   useEffect(() => {
@@ -108,7 +107,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, onD
   // Typing a name is not consent. Keep acknowledgment mandatory at submission,
   // but do not silently lock the signature input while the applicant reads.
   const disabled = field => Boolean(!field.signature && field.requires && !formData[field.requires]);
-  const clearLabel = field => field.key === 'eeoGender' ? 'Clear gender selection' : field.key === 'eeoRace' ? 'Clear race or ethnicity selection' : 'Clear veteran status selection';
 
   function acknowledgmentField(field) {
     const fieldId = `${id}-${field.key}`;
@@ -123,12 +121,26 @@ export default function DocumentEditor({ documentKey, formData, setFormData, onD
   function paperField(field, pageNumber) {
     const active = fields.some(item => item.key === field.key);
     const fieldId = `${id}-${field.key}`;
-    if (field.type === 'radio') return field.options.filter(option => option.rect.page === pageNumber).map(option => <label
-      key={option.value} style={boxStyle(option.rect)} className="document-paper-choice" data-document-field={active ? field.key : undefined}
-    >
-      <span className="sr-only">{field.label}: {option.label}</span>
-      <input type="radio" name={fieldId} value={option.value} checked={formData[field.key] === option.value} disabled={!active} onChange={() => update(field.key, option.value)} aria-label={option.label} />
-    </label>);
+    if (field.type === 'radio') return field.options.filter(option => option.rect.page === pageNumber).map(option => {
+      const checked = formData[field.key] === option.value;
+      // The original EEO gender field has no decline choice. Allow applicants to
+      // withdraw an answer in place without adding a button or altering the PDF.
+      const canUnselect = field.key === 'eeoGender';
+      return <label key={option.value} style={boxStyle(option.rect)} className="document-paper-choice" data-document-field={active ? field.key : undefined}>
+        <span className="sr-only">{field.label}: {option.label}</span>
+        <input type="radio" name={fieldId} value={option.value} checked={checked} disabled={!active}
+          onChange={() => update(field.key, option.value)}
+          onClick={canUnselect && checked ? () => update(field.key, '') : undefined}
+          onKeyDown={canUnselect && checked ? event => {
+            if (event.key === ' ') {
+              event.preventDefault();
+              if (!event.repeat) update(field.key, '');
+            }
+          } : undefined}
+          aria-label={option.label} aria-describedby={canUnselect ? `${id}-optional-gender-hint` : undefined}
+        />
+      </label>;
+    });
     if (!field.rect || field.rect.page !== pageNumber) return null;
     if (!active) return <span key={field.key} style={boxStyle(field.rect)} className="document-paper-value">{field.type === 'checkbox' ? formData[field.key] ? field.trueText || 'X' : '' : formData[field.key] || ''}</span>;
     return <div key={field.key} style={boxStyle(field.rect)} className={`document-paper-field ${field.type === 'checkbox' ? 'document-paper-boolean' : ''}`} data-document-field={field.key}>
@@ -142,9 +154,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, onD
   }
 
   return <section className="document-editor" aria-label={`${definition.label} document editor`}>
-    {onDocumentChange && <nav aria-label="Application documents" className="document-navigation">
-      {APPLICATION_DOCUMENTS.map(item => <button key={item.key} type="button" aria-current={item.key === documentKey ? 'page' : undefined} onClick={() => onDocumentChange(item.key)}>{item.label}</button>)}
-    </nav>}
     {error && <div role="alert" className="document-load-error"><p>{error}</p><Button type="button" variant="outline" onClick={() => { setError(''); setAttempt(value => value + 1); }} className="min-h-11 mt-2">Retry document</Button></div>}
     {!transcript && !error && <div role="status" className="document-loading">Loading document…</div>}
     {transcript && <div className="sr-only" role="region" aria-label="Original document text">
@@ -154,13 +163,13 @@ export default function DocumentEditor({ documentKey, formData, setFormData, onD
       </div>)}
     </div>}
     {transcript && fields.filter(field => !field.rect && field.type === 'checkbox').map(acknowledgmentField)}
+    {pdf && fields.some(field => field.key === 'eeoGender') && <p id={`${id}-optional-gender-hint`} className="text-sm text-brand-muted">
+      To leave gender unanswered after selecting an option, select it again.
+    </p>}
     <div className="document-paper-scroll" tabIndex={0} role="region" aria-label={`${definition.label} original pages`}>
       {pdf ? Array.from({ length: pdf.numPages }, (_, index) => <PdfPage key={index} pdf={pdf} number={index + 1} onError={renderError}>
         {definition.fields.map(field => paperField(field, index))}
       </PdfPage>) : <div role="status" className="document-loading">{error ? 'Preview unavailable' : 'Loading PDF preview…'}</div>}
     </div>
-    {clearableFields.length > 0 && <div className="flex flex-wrap gap-2">
-      {clearableFields.map(field => <Button key={field.key} type="button" variant="outline" aria-label={clearLabel(field)} onClick={() => update(field.key, '')} className="min-h-11">{clearLabel(field)}</Button>)}
-    </div>}
   </section>;
 }

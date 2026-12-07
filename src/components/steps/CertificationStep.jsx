@@ -12,14 +12,14 @@ const CERTIFICATION_FIELDS = [
   'certificationDate',
 ];
 
-export default function CertificationStep({ formData, setFormData, onNext, onBack, onDocumentChange }) {
+export default function CertificationStep({ formData, setFormData, onNext, onBack }) {
   return (
     <div>
       <FormSection
         title="Employment Certification & Disclosures"
         description="Please review each disclosure carefully and provide your initials and signature where requested."
       >
-        <DocumentEditor documentKey="application-agreements" fieldKeys={CERTIFICATION_FIELDS} formData={formData} setFormData={setFormData} onDocumentChange={onDocumentChange} />
+        <DocumentEditor documentKey="application-agreements" fieldKeys={CERTIFICATION_FIELDS} formData={formData} setFormData={setFormData} />
       </FormSection>
       <NavigationButtons onBack={onBack} onNext={onNext} />
     </div>

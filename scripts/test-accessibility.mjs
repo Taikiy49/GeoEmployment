@@ -68,6 +68,8 @@ async function originalDocumentReady(page) {
     const canvases = [...document.querySelectorAll('.document-paper-page canvas')];
     return canvases.length > 0 && canvases.every(canvas => canvas.dataset.rendered === 'true');
   });
+  assert.equal(await page.locator('.document-editor').getByRole('navigation').count(), 0, 'The original document must not repeat application navigation landmarks.');
+  assert.equal(await page.locator('.document-editor').getByRole('button', { name: /^Clear /i }).count(), 0);
   assert.equal(await page.locator('.document-editor').getByRole('button', { name: /Readable view|Original document|today/i }).count(), 0);
 }
 
@@ -219,8 +221,9 @@ try {
   await page.keyboard.press('ArrowRight');
   assert.equal(await gender.getByRole('radio', { name: 'Female', exact: true }).isChecked(), true);
   assert.equal(await gender.getByRole('radio', { name: 'Male', exact: true }).isChecked(), false);
-  await page.getByRole('button', { name: 'Clear gender selection', exact: true }).click();
-  assert.equal(await gender.locator('input:checked').count(), 0);
+  await page.keyboard.press('Space');
+  assert.equal(await gender.locator('input:checked').count(), 0, 'Pressing Space again on the selected gender answer must restore blank.');
+  assert.equal(await gender.getByRole('radio', { name: 'Female', exact: true }).evaluate(node => node === document.activeElement), true, 'Clearing the optional answer must preserve keyboard focus.');
   const race = page.locator('[data-document-field="eeoRace"]');
   await race.getByRole('radio', { name: 'I do not wish to disclose.', exact: true }).focus();
   await page.keyboard.press('Space');

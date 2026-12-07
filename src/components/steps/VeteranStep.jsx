@@ -2,7 +2,7 @@ import React from 'react';
 import NavigationButtons from '../app/NavigationButtons';
 import DocumentEditor from '../app/DocumentEditor';
 
-export default function VeteranStep({ formData, setFormData, onNext, onBack, onDocumentChange }) {
+export default function VeteranStep({ formData, setFormData, onNext, onBack }) {
   return (
     <div className="space-y-6">
       <div>
@@ -12,7 +12,7 @@ export default function VeteranStep({ formData, setFormData, onNext, onBack, onD
           You may leave this form unanswered.
         </p>
       </div>
-      <DocumentEditor documentKey="veteran-status" formData={formData} setFormData={setFormData} onDocumentChange={onDocumentChange} />
+      <DocumentEditor documentKey="veteran-status" formData={formData} setFormData={setFormData} />
       <NavigationButtons onBack={onBack} onNext={onNext} />
     </div>
   );

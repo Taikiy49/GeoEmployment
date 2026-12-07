@@ -10,7 +10,6 @@ const browser = await chromium.launch({
 });
 
 const field = (page, key) => page.locator(`[data-document-field="${key}"]`).locator('input, textarea').first();
-const documentNav = page => page.getByRole('navigation', { name: 'Application documents', exact: true });
 const progress = page => page.getByRole('navigation', { name: 'Application progress', exact: true });
 const editor = page => page.locator('.document-editor');
 const screenshotDirectory = 'tmp/simplified-document-review';
@@ -47,6 +46,8 @@ async function paperReady(page, pages = 1) {
     const canvases = [...document.querySelectorAll('.document-paper-page canvas')];
     return canvases.length === expected && canvases.every(canvas => canvas.dataset.rendered === 'true' && canvas.width > 600 && canvas.height > 700);
   }, pages);
+  assert.equal(await editor(page).getByRole('navigation').count(), 0, 'Document editors must not duplicate the main application navigation.');
+  assert.equal(await editor(page).getByRole('button', { name: /^Clear /i }).count(), 0, 'The PDF editor must not add clear-selection buttons.');
   assert.equal(await editor(page).getByRole('button', { name: 'Next field', exact: true }).count(), 0);
   assert.equal(await editor(page).getByText(/Use the highlighted fields or Next field/).count(), 0);
   assert.equal(await editor(page).getByRole('button', { name: /Readable view|Original document|today/i }).count(), 0, 'The document should not offer duplicate date shortcuts or view switches.');
@@ -62,7 +63,8 @@ async function assertNoPageOverflow(page) {
 
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-    const context = await browser.newContext({ viewport, timezoneId: 'Pacific/Honolulu', reducedMotion: 'reduce' });
+    const hasTouch = viewport.width < 600;
+    const context = await browser.newContext({ viewport, hasTouch, timezoneId: 'Pacific/Honolulu', reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     const errors = [];
@@ -104,18 +106,23 @@ try {
     assert.equal(await field(page, 'drugTestSignature').inputValue(), 'Keyboard TEST', 'Reload must recover document answers from the existing draft.');
     assert.equal(await field(page, 'drugTestAgreed').isChecked(), true);
     for (let repeat = 0; repeat < 3; repeat += 1) {
-      await documentNav(page).getByRole('button', { name: 'EEO survey', exact: true }).click();
+      await progress(page).getByRole('button', { name: /Optional self-ID$/ }).click();
       await paperReady(page);
-      await documentNav(page).getByRole('button', { name: 'Alcohol & drug agreement', exact: true }).click();
+      assert.equal(await field(page, 'eeoName').count(), 1);
+      await progress(page).getByRole('button', { name: /Drug policy$/ }).click();
       await paperReady(page);
       assert.equal(await field(page, 'drugTestSignature').inputValue(), 'Keyboard TEST', 'Repeated document changes must preserve answers and a rendered preview.');
     }
 
-    await documentNav(page).getByRole('button', { name: 'EEO survey', exact: true }).click();
+    await progress(page).getByRole('button', { name: /Optional self-ID$/ }).click();
     await paperReady(page);
+    assert.equal(await page.getByRole('button', { name: /EEO survey$/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /Veteran status$/ }).count(), 1);
     assert.equal(await editor(page).locator('input[type="radio"]:checked').count(), 0, 'Voluntary answers must start unselected.');
     const female = editor(page).getByRole('radio', { name: 'Female', exact: true });
-    await female.locator('..').click();
+    const femaleLabel = female.locator('..');
+    const selectFemale = () => hasTouch ? femaleLabel.tap() : femaleLabel.click();
+    await selectFemale();
     assert.equal(await female.isChecked(), true);
     const asian = editor(page).getByRole('radio', { name: 'Asian (not Hispanic or Latino)', exact: true });
     await asian.locator('..').click();
@@ -126,10 +133,15 @@ try {
     assert.equal(await page.getByRole('radio', { name: 'Female', exact: true }).isChecked(), true);
     assert.equal(await page.getByRole('radio', { name: 'Asian (not Hispanic or Latino)', exact: true }).isChecked(), true);
     await captureEditor(page, `${viewport.width}-eeo-original`);
-    await page.getByRole('button', { name: 'Clear gender selection', exact: true }).click();
-    assert.equal(await page.getByRole('radio', { name: 'Female', exact: true }).isChecked(), false);
-    await documentNav(page).getByRole('button', { name: 'Veteran status', exact: true }).click();
+    await selectFemale();
+    assert.equal(await editor(page).locator('[data-document-field="eeoGender"] input:checked').count(), 0, 'Reselecting the same optional gender answer must restore blank.');
+    const raceDecline = editor(page).getByRole('radio', { name: 'I do not wish to disclose.', exact: true });
+    await raceDecline.locator('..').click();
+    assert.equal(await raceDecline.isChecked(), true);
+    assert.equal(await asian.isChecked(), false);
+    await progress(page).getByRole('button', { name: /Veteran status$/ }).click();
     await paperReady(page, 2);
+    assert.equal(await editor(page).locator('input[type="radio"]:checked').count(), 0, 'Veteran status must start unselected.');
     assert.equal(await field(page, 'vetSignature').inputValue(), '', 'Names must not be applied as signatures automatically.');
     const veteranDecline = page.getByRole('radio', { name: 'I do not wish to self-identify', exact: true });
     await veteranDecline.locator('..').click();
@@ -140,10 +152,15 @@ try {
     await field(page, 'vetDate').fill('2026-11-22');
     await captureEditor(page, `${viewport.width}-veteran-original`);
     assert.equal(await field(page, 'vetSignature').inputValue(), 'Document TEST');
-    assert.equal(await page.getByRole('button', { name: 'Clear veteran status selection', exact: true }).count(), 0);
     await page.getByRole('radio', { name: 'I am not a protected veteran', exact: true }).locator('..').click();
     await veteranDecline.locator('..').click();
     assert.equal(await veteranDecline.isChecked(), true, 'Applicants can change their answer to decline without a separate clear button.');
+
+    await progress(page).getByRole('button', { name: /EEO survey$/ }).click();
+    await paperReady(page);
+    assert.equal(await field(page, 'eeoName').inputValue(), 'Document TEST');
+    assert.equal(await editor(page).locator('[data-document-field="eeoGender"] input:checked').count(), 0, 'A blank gender response must survive document navigation.');
+    assert.equal(await raceDecline.isChecked(), true, 'A race/ethnicity decline must survive document navigation.');
 
     await progress(page).getByRole('button', { name: /Requirements/ }).click();
     await progress(page).getByRole('button', { name: /Medical authorization/ }).click();
@@ -174,9 +191,11 @@ try {
     assert.equal(stored.knowEmployee, 'Yes');
     assert.equal(stored.knowEmployeeName, 'Example Employee');
     assert.equal(stored.eeoName, 'Document TEST');
-    assert.equal(stored.eeoRace, 'Asian (not Hispanic or Latino)');
+    assert.equal(stored.eeoGender, '');
+    assert.equal(stored.eeoRace, 'I do not wish to disclose.');
     assert.equal(stored.drugTestSignature, 'Keyboard TEST');
     assert.equal(stored.vetSignature, 'Document TEST');
+    assert.equal(stored.veteranStatus, 'noAnswer');
     for (const key of ['drugTestDate', 'eeoDate', 'vetDate', 'certificationDate']) assert.equal(stored[key], '2026-11-22', `${key} must preserve the date entered through the native input.`);
     assert.equal(await page.getByRole('button', { name: /disability form/i }).count(), 0);
     assert.deepEqual(errors, [], 'No uncaught browser errors are allowed.');
@@ -202,7 +221,7 @@ try {
   assert.equal(await field(page, 'eeoName').inputValue(), 'Recovery TEST', 'Preview recovery must preserve saved answers.');
   assert.equal(await page.getByRole('alert').count(), 0, 'A successful retry must clear the error.');
   await context.close();
-  console.log('Document editor passed: automatic desktop/mobile original pages, no redundant controls, accessible transcripts, native dates, keyboard/next-field, shared values, draft and PDF retry recovery, voluntary clearing, accommodation, and no disability (no mail sent).');
+  console.log('Document editor passed: desktop/mobile original pages, single navigation, accessible transcripts, native dates, keyboard focus, draft and PDF retry recovery, voluntary blank and decline options, accommodation, and no disability (no mail sent).');
 } finally {
   await browser.close();
 }
