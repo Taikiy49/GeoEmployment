@@ -61,6 +61,19 @@ async function assertNoPageOverflow(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, 'Document preview must not make the whole page scroll sideways.');
 }
 
+async function assertAcknowledgmentOrder(page, key) {
+  const checkbox = field(page, key);
+  assert.equal(await checkbox.count(), 1);
+  assert.equal(await checkbox.evaluate(input => input.required), true);
+  assert.equal(await checkbox.evaluate(input => {
+    const paper = input.closest('.document-editor').querySelector('.document-paper-scroll');
+    const navigation = Array.from(input.closest('#application-step-content').querySelectorAll('.application-navigation'))
+      .find(element => element.getClientRects().length);
+    return paper.getBoundingClientRect().bottom <= input.getBoundingClientRect().top
+      && input.getBoundingClientRect().bottom <= navigation.getBoundingClientRect().top;
+  }), true, 'The required acknowledgment must sit below the PDF and above the navigation.');
+}
+
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     const hasTouch = viewport.width < 600;
@@ -81,8 +94,9 @@ try {
     assert.equal(await field(page, 'drugTestAgreed').isChecked(), false, 'Typing a signature must never imply consent.');
     assert.equal(await editor(page).getByRole('button', { name: 'Review required acknowledgment', exact: true }).count(), 0);
     assert.equal(await field(page, 'drugTestDate').getAttribute('type'), 'date', 'Dates retain their native platform picker.');
-    assert.equal(await field(page, 'drugTestDate').isDisabled(), true);
-    await field(page, 'drugTestAgreed').check();
+    await assertAcknowledgmentOrder(page, 'drugTestAgreed');
+    await field(page, 'drugTestAgreed').press('Space');
+    assert.equal(await field(page, 'drugTestAgreed').isChecked(), true);
     await field(page, 'drugTestSignature').fill('Document TEST');
     await field(page, 'drugTestSignature').press('Tab');
     assert.equal(await field(page, 'drugTestDate').evaluate(node => node === document.activeElement), true, 'Tab must focus the next enabled control.');
@@ -173,6 +187,7 @@ try {
     await progress(page).getByRole('button', { name: /Certification/ }).click();
     await paperReady(page);
     assert.equal(await page.locator('[data-document-field="medInitials"] input').count(), 0, 'Certification task must not duplicate medical inputs.');
+    await assertAcknowledgmentOrder(page, 'certificationAgreed');
     await field(page, 'fcrInitials').fill('DT');
     await field(page, 'knowEmployee').fill('Yes');
     await field(page, 'knowEmployeeName').fill('Example Employee');
@@ -184,6 +199,8 @@ try {
     await field(page, 'certificationDate').fill('2026-11-22');
     await assertNoPageOverflow(page);
     await captureEditor(page, `${viewport.width}-certification-original`);
+    await field(page, 'certificationAgreed').focus();
+    await page.screenshot({ path: `${screenshotDirectory}/${viewport.width}-certification-acknowledgment.png`, animations: 'disabled' });
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('geolabs_application_general')));
     assert.equal(stored.medInitials, 'DT');
     assert.equal(stored.needsAccommodation, true);

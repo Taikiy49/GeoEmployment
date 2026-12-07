@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildApplicationDocumentPdfs, getApplicationDocumentValues } from '../api/fill-application-documents.js';
 import { extractPageTexts } from '../api/split-compliance-pdfs.js';
 import { APPLICATION_DOCUMENTS } from '../shared/application-documents.js';
@@ -136,6 +137,19 @@ for (const form of realForms) {
   await pageContentOperators(form.content);
 }
 assert.equal(realForms.some(form => /disability/i.test(form.key)), false);
+const agreements = realForms.find(form => form.key === 'application-agreements');
+const placementTask = getDocument({ data: new Uint8Array(agreements.content), useSystemFonts: true });
+try {
+  const page = await (await placementTask.promise).getPage(1);
+  const { items } = await page.getTextContent();
+  for (const [value, labelRight] of [['2026-11-22', 138.63], ['Leilani Kealoha', 427.74]]) {
+    const item = items.find(entry => entry.str === value && Math.abs(entry.transform[5] - 306) <= 2);
+    assert.ok(item, `${value} must appear on the same row as its printed label.`);
+    assert.ok(item.transform[4] > labelRight && item.transform[4] < labelRight + 12, `${value} must sit just to the right of its printed label.`);
+  }
+} finally {
+  await placementTask.destroy();
+}
 if (process.env.PDF_TEST_OUTPUT_DIR) {
   await mkdir(process.env.PDF_TEST_OUTPUT_DIR, { recursive: true });
   for (const form of realForms) await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, form.filename), form.content);

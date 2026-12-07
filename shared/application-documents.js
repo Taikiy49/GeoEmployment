@@ -2,7 +2,7 @@
 // The browser editor and completed-PDF writer must share this map.
 export const APPLICATION_DOCUMENT_VERSION = 'lola-v1';
 /** @typedef {{page:number,x:number,y:number,width:number,height:number}} DocumentRect */
-/** @typedef {{key:string,label:string,type:string,rect?:DocumentRect,required?:boolean,requires?:string,maxLength?:number,signature?:boolean,trueText?:string,options?:Array<{value:string,label:string,rect:DocumentRect}>}} DocumentField */
+/** @typedef {{key:string,label:string,type:string,rect?:DocumentRect,pdfRect?:DocumentRect,required?:boolean,requires?:string,maxLength?:number,signature?:boolean,trueText?:string,options?:Array<{value:string,label:string,rect:DocumentRect}>}} DocumentField */
 /** @typedef {{key:string,label:string,filename:string,restricted:boolean,optional?:boolean,step:number,task:number,fields:DocumentField[],template?:string,transcript?:string,version?:string}} ApplicationDocument */
 const rect = (x, y, width, height, page = 0) => ({ x, y, width, height, page });
 const text = (key, label, box, extra = {}) => ({ key, label, type: 'text', rect: box, ...extra });
@@ -31,8 +31,8 @@ const documentDefinitions = [
       text('knowEmployee', 'Do you know anyone presently working for our company?', rect(221, 318, 57, 13)),
       text('knowEmployeeName', 'If yes, who?', rect(317, 318, 264, 13)),
       { key: 'certificationAgreed', type: 'checkbox', required: true, label: 'I have read and understand the statements in the application agreements, and I certify that all information provided in this application is accurate and complete.' },
-      date('certificationDate', 'Application Date', rect(42, 465, 140, 15), { required: true }),
-      text('certificationSignature', "Applicant's Signature", rect(205, 465, 374, 15), { required: true, signature: true, requires: 'certificationAgreed' }),
+      date('certificationDate', 'Application Date', rect(42, 465, 140, 15), { required: true, pdfRect: rect(145, 475, 140, 15) }),
+      text('certificationSignature', "Applicant's Signature", rect(205, 465, 374, 15), { required: true, signature: true, pdfRect: rect(434, 475, 145, 15), requires: 'certificationAgreed' }),
     ],
   },
   {

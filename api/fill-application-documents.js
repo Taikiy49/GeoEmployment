@@ -79,15 +79,16 @@ function drawLines(page, lines, font, size, rectangle) {
 
 function drawResponse(document, field, value, font, continuation) {
   const text = responseText(value);
-  if (!text.trim() || !field.rect) return;
-  const page = assertRectangle(document, field.rect, field.label);
-  const width = field.rect.width - 2;
-  const height = field.rect.height - 2;
+  const rectangle = field.pdfRect ?? field.rect;
+  if (!text.trim() || !rectangle) return;
+  const page = assertRectangle(document, rectangle, field.label);
+  const width = rectangle.width - 2;
+  const height = rectangle.height - 2;
   for (let size = DEFAULT_TEXT_SIZE; size >= MIN_TEXT_SIZE; size -= 0.25) {
     const lines = wrapText(text, font, size, width);
     if (lines.length * size * 1.2 <= height
         && lines.every(line => font.widthOfTextAtSize(line, size) <= width)) {
-      drawLines(page, lines, font, size, field.rect);
+      drawLines(page, lines, font, size, rectangle);
       return;
     }
   }
@@ -95,7 +96,7 @@ function drawResponse(document, field, value, font, continuation) {
   // silently clip a name or response to force it into the paper form's space.
   const marker = 'See continuation';
   if (font.widthOfTextAtSize(marker, MIN_TEXT_SIZE) <= width && MIN_TEXT_SIZE * 1.2 <= height) {
-    drawLines(page, [marker], font, MIN_TEXT_SIZE, field.rect);
+    drawLines(page, [marker], font, MIN_TEXT_SIZE, rectangle);
   }
   continuation.push({ label: field.label, text, font });
 }

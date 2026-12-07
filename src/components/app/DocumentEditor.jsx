@@ -104,9 +104,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, fie
   }, [definition.template, attempt]);
 
   const renderError = React.useCallback(() => setError('The PDF could not be displayed. Please retry. Your answers are kept.'), []);
-  // Typing a name is not consent. Keep acknowledgment mandatory at submission,
-  // but do not silently lock the signature input while the applicant reads.
-  const disabled = field => Boolean(!field.signature && field.requires && !formData[field.requires]);
 
   function acknowledgmentField(field) {
     const fieldId = `${id}-${field.key}`;
@@ -148,7 +145,7 @@ export default function DocumentEditor({ documentKey, formData, setFormData, fie
       <input id={fieldId} name={field.key} type={field.type} value={field.type === 'checkbox' ? undefined : formData[field.key] || ''} checked={field.type === 'checkbox' ? Boolean(formData[field.key]) : undefined}
         className={field.signature ? 'document-signature-input' : undefined}
         onChange={event => update(field.key, field.type === 'checkbox' ? event.target.checked : event.target.value)}
-        disabled={disabled(field)} required={field.required} maxLength={field.maxLength} autoComplete="off"
+        required={field.required} maxLength={field.maxLength} autoComplete="off"
         />
     </div>;
   }
@@ -162,7 +159,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, fie
         {page.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex} className="mb-4">{paragraph}</p>)}
       </div>)}
     </div>}
-    {transcript && fields.filter(field => !field.rect && field.type === 'checkbox').map(acknowledgmentField)}
     {pdf && fields.some(field => field.key === 'eeoGender') && <p id={`${id}-optional-gender-hint`} className="text-sm text-brand-muted">
       To leave gender unanswered after selecting an option, select it again.
     </p>}
@@ -171,5 +167,6 @@ export default function DocumentEditor({ documentKey, formData, setFormData, fie
         {definition.fields.map(field => paperField(field, index))}
       </PdfPage>) : <div role="status" className="document-loading">{error ? 'Preview unavailable' : 'Loading PDF preview…'}</div>}
     </div>
+    {transcript && fields.filter(field => !field.rect && field.type === 'checkbox').map(acknowledgmentField)}
   </section>;
 }
