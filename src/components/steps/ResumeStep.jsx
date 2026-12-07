@@ -121,7 +121,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           className={`
-            border-2 border-dashed rounded-xl p-4 text-center transition-[color,background-color,border-color,box-shadow,transform]
+            relative border-2 border-dashed rounded-xl p-4 text-center transition-[color,background-color,border-color,box-shadow,transform]
             ${dragOver
               ? 'border-brand bg-brand-soft'
               : file
@@ -142,6 +142,14 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
               handleFile(selectedFile);
             }}
           />
+          <button
+            type="button"
+            aria-label={file || formData.resumeFileUrl ? 'Choose a different resume' : 'Choose resume file'}
+            onClick={() => document.getElementById('resume-input')?.click()}
+            disabled={status === 'uploading'}
+            className="absolute inset-0 rounded-xl cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:cursor-wait"
+          />
+          <div className="relative pointer-events-none">
           {file || formData.resumeFileUrl ? (
             <div className="flex items-center justify-center gap-3">
               <FileText className={`w-8 h-8 ${status === 'success' ? 'text-success' : 'text-brand'}`} />
@@ -174,7 +182,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                     resumeAttachment: null,
                   }));
                 }}
-                className="ml-2 p-1 rounded-full hover:bg-brand-soft"
+                className="pointer-events-auto ml-2 p-1 rounded-full hover:bg-brand-soft"
               >
                 <X className="w-4 h-4 text-brand-muted" />
               </button>
@@ -190,9 +198,10 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
               </p>
             </>
           )}
-          <button type="button" onClick={() => document.getElementById('resume-input')?.click()} disabled={status === 'uploading'} className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+          <span aria-hidden="true" className="inline-block mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
             {file || formData.resumeFileUrl ? 'Choose a different resume' : 'Choose resume file'}
-          </button>
+          </span>
+          </div>
         </div>
 
         {status === 'uploading' && (
