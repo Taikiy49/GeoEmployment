@@ -2,7 +2,7 @@ import { extname } from 'node:path';
 import { convertOfficeDocumentToPdf } from './convert-docx-to-pdf.js';
 import { MAX_RESUME_BYTES, RESUME_SIZE_ERROR } from '../src/lib/resumeLimits.js';
 
-const GEMINI_MODEL = process.env.GEMINI_RESUME_MODEL || 'gemini-2.5-flash';
+const CLAUDE_MODEL = process.env.CLAUDE_RESUME_MODEL?.trim() || 'claude-haiku-5-5';
 const ALLOWED_TYPES = new Set([
   'application/pdf',
   'application/msword',
@@ -296,7 +296,28 @@ function sanitizeResult(result, now = new Date()) {
   };
 }
 
-async function prepareGeminiPart(attachment) {
+// Claude's constrained JSON output caps optional fields across the entire schema.
+// Existing prompt defaults (empty strings/arrays) and sanitizer limits still apply.
+function toClaudeSchema(schema) {
+  const { properties, items, maxItems, required, ...rest } = schema;
+  if (properties) return {
+    ...rest,
+    properties: Object.fromEntries(Object.entries(properties).map(([key, value]) => [key, toClaudeSchema(value)])),
+    required: Object.keys(properties),
+    additionalProperties: false,
+  };
+  if (items) return {
+    ...rest,
+    items: toClaudeSchema(items),
+    ...(maxItems ? { description: `Return at most ${maxItems} entries.` } : {}),
+  };
+  return rest;
+}
+
+const claudeResponseSchema = toClaudeSchema(responseSchema);
+const pdfPart = buffer => ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buffer.toString('base64') } });
+
+async function prepareResumePart(attachment) {
   const filename = trim(attachment?.filename, 180);
   const extension = extname(filename).toLowerCase().slice(1);
   const type = trim(attachment?.type, 120) || 'application/octet-stream';
@@ -306,7 +327,7 @@ async function prepareGeminiPart(attachment) {
     throw new Error('UNSUPPORTED_RESUME');
   }
   if (extension === 'txt' || type === 'text/plain') {
-    return { text: `RESUME TEXT:\n${buffer.toString('utf8').slice(0, 200_000)}` };
+    return { type: 'text', text: `RESUME TEXT:\n${buffer.toString('utf8').slice(0, 200_000)}` };
   }
   if (extension === 'doc' || extension === 'docx') {
     const expectedSignature = extension === 'docx'
@@ -314,10 +335,10 @@ async function prepareGeminiPart(attachment) {
       : buffer.subarray(0, 4).toString('hex') === 'd0cf11e0';
     if (!expectedSignature) throw new Error('INVALID_RESUME_FILE');
     const pdf = await convertOfficeDocumentToPdf(buffer, extension);
-    return { inlineData: { mimeType: 'application/pdf', data: pdf.toString('base64') } };
+    return pdfPart(pdf);
   }
   if (buffer.subarray(0, 5).toString() !== '%PDF-') throw new Error('INVALID_RESUME_FILE');
-  return { inlineData: { mimeType: 'application/pdf', data: buffer.toString('base64') } };
+  return pdfPart(buffer);
 }
 
 const buildPrompt = (now = new Date()) => `Extract employment-application information from this resume. Be conservative and evidence-based.
@@ -355,43 +376,47 @@ Return only the structured response requested by the schema.`;
 
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed.' });
-  if (!process.env.GEMINI_API_KEY) {
-    return response.status(503).json({ error: 'Resume autofill is not configured yet.' });
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) {
+    return response.status(503).json({ error: 'Resume autofill is temporarily unavailable. Your resume stays attached, and you can continue manually.' });
   }
   try {
-    const resumePart = await prepareGeminiPart(request.body?.resumeAttachment);
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,
+    const resumePart = await prepareResumePart(request.body?.resumeAttachment);
+    const providerResponse = await fetch(
+      'https://api.anthropic.com/v1/messages',
       {
         method: 'POST',
         signal: AbortSignal.timeout(60_000),
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': process.env.GEMINI_API_KEY,
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          contents: [{ parts: [resumePart, { text: buildPrompt() }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseJsonSchema: responseSchema,
-            temperature: 0,
-            maxOutputTokens: 16384,
-          },
+          model: CLAUDE_MODEL,
+          max_tokens: 16384,
+          system: buildPrompt(),
+          messages: [{ role: 'user', content: [resumePart] }],
+          output_config: { format: { type: 'json_schema', schema: claudeResponseSchema } },
         }),
       },
     );
-    const geminiPayload = await geminiResponse.json().catch(() => ({}));
-    if (!geminiResponse.ok) {
-      console.error('Gemini resume parsing failed:', geminiResponse.status, geminiPayload?.error?.message || 'Unknown error');
+    const payload = await providerResponse.json().catch(() => ({}));
+    if (!providerResponse.ok) {
+      // Provider error bodies can contain submitted text. Log the status only.
+      console.error('Resume provider failed:', providerResponse.status);
       return response.status(502).json({ error: 'We could not analyze this resume right now. Please enter your details manually or try again.' });
     }
-    const text = geminiPayload?.candidates?.[0]?.content?.parts?.find(part => part.text)?.text;
-    if (!text) throw new Error('EMPTY_GEMINI_RESPONSE');
+    const text = Array.isArray(payload?.content) ? payload.content.find(part => part?.type === 'text')?.text : '';
+    if (payload?.stop_reason !== 'end_turn' || !text) {
+      return response.status(502).json({ error: 'Resume analysis did not finish. Your resume stays attached, and you can retry or continue manually.' });
+    }
     const parsed = sanitizeResult(JSON.parse(text));
     return response.status(200).json({
       ok: true,
       ...parsed,
-      model: GEMINI_MODEL,
+      model: CLAUDE_MODEL,
       notice: 'Review every autofilled value before submitting. Resume extraction may be incomplete.',
     });
   } catch (error) {
@@ -404,7 +429,7 @@ export default async function handler(request, response) {
     if (error.message === 'INVALID_RESUME_FILE') {
       return response.status(400).json({ error: 'This file does not appear to be a valid resume document. Please try exporting it again.' });
     }
-    console.error('Resume parsing failed:', error);
+    console.error('Resume parsing failed:', error instanceof SyntaxError ? 'invalid provider JSON' : 'request or conversion error');
     return response.status(500).json({ error: 'We could not analyze this resume. Please continue manually or try another file.' });
   }
 }

@@ -112,7 +112,7 @@ Important server variables include:
 - `LIBREOFFICE_BIN` and `PDF_TMP_DIR` — document conversion configuration
 - `PDF_FONT_DIR` — installed Arial directory; production uses `/usr/local/share/fonts/geolabs-arial`
 - `RELEASE_COMMIT` — deployed Git commit exposed by the read-only `/healthz` endpoint
-- `GEMINI_API_KEY` and `GEMINI_RESUME_MODEL` — résumé extraction configuration
+- `ANTHROPIC_API_KEY` and `CLAUDE_RESUME_MODEL` — résumé extraction via Claude Messages. Default: `claude-haiku-5-5`, the same model used by GeoSoftware. Use a dedicated careers workspace key; never reuse or commit a key from another service. Only the résumé the applicant selects for autofill is sent, not other application fields or signed forms.
 - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — transactional email fallback/configuration
 
 After changing production environment values, restart the service so the server receives the new configuration.

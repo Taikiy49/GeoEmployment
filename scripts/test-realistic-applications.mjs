@@ -41,8 +41,8 @@ process.env.LIBREOFFICE_BIN ||= process.platform === 'darwin'
   ? 'soffice' : '/usr/bin/libreoffice';
 process.env.HR_APPLICATION_EMAIL = 'hr-fixture@example.invalid';
 process.env.RESEND_API_KEY = 'isolated-test-not-a-credential';
-process.env.GEMINI_API_KEY = 'isolated-test-not-a-credential';
-delete process.env.GEMINI_RESUME_MODEL;
+process.env.ANTHROPIC_API_KEY = 'isolated-test-not-a-credential';
+delete process.env.CLAUDE_RESUME_MODEL;
 
 const messages = [];
 let parseRequests = 0;
@@ -51,14 +51,16 @@ const fetchOriginal = globalThis.fetch;
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
   if (base && url.origin === base) return fetchOriginal(input, options);
-  assert.equal(url.hostname, 'generativelanguage.googleapis.com', 'The test must never make external requests.');
-  assert.equal(options.headers['x-goog-api-key'], 'isolated-test-not-a-credential');
+  assert.equal(url.href, 'https://api.anthropic.com/v1/messages', 'The test must never make external requests.');
+  assert.equal(options.headers['x-api-key'], 'isolated-test-not-a-credential');
   assert.equal(options.method, 'POST');
-  assert.match(JSON.stringify(JSON.parse(options.body).contents), /TEST Malia Keawe/);
+  const request = JSON.parse(options.body);
+  assert.equal(request.model, 'claude-haiku-5-5');
+  assert.match(JSON.stringify(request.messages), /TEST Malia Keawe/);
   parseRequests += 1;
   const fixture = fixtures[0];
   const data = { firstName: fixture.firstName, lastName: fixture.lastName, email: fixture.email, city: fixture.city, state: 'Hawaiʻi', zip: fixture.zip };
-  return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ data }) }] } }] });
+  return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ data }) }] });
 };
 
 const nav = page => page.locator('.application-navigation:visible');
