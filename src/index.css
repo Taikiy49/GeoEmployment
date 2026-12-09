@@ -206,9 +206,11 @@
   }
   .brand-listing-title,
   .brand-section-title {
-    color: rgb(var(--brand-ink)); font: 600 clamp(21px, 1.65vw, 26px)/1.3 var(--font-display);
+    color: rgb(var(--brand-ink)); font-family: var(--font-display); font-weight: 600; line-height: 1.3;
     letter-spacing: -0.025em; text-wrap: balance;
   }
+  .brand-listing-title { font-size: clamp(20px, 1.5vw, 23px); }
+  .brand-section-title { font-size: clamp(21px, 1.65vw, 26px); }
   .brand-group-title {
     color: rgb(var(--brand-ink)); font: 600 1rem/1.35 var(--font-display);
     letter-spacing: -0.02em; text-wrap: balance;

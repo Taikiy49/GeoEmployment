@@ -63,8 +63,10 @@ async function style(locator) {
   });
 }
 
-function checkHeading(heading, width, label) {
-  const size = Math.max(21, Math.min(width * 0.0165, 26));
+const sectionTitleSize = width => Math.max(21, Math.min(width * 0.0165, 26));
+const listingTitleSize = width => Math.max(20, Math.min(width * 0.015, 23));
+
+function checkHeading(heading, size, label) {
   assert.equal(heading.family, display, `${label} title family`);
   assert.equal(heading.weight, '600', `${label} title weight`);
   assert.equal(heading.color, ink, `${label} title slate`);
@@ -210,7 +212,7 @@ async function run(width) {
     assert.equal(await departments.getAttribute('aria-pressed'), 'true');
     const jobFilter = await style(departments);
     const jobAction = await style(page.getByRole('link', { name: 'General Application', exact: true }));
-    checkHeading(jobHeading, width, 'Public board');
+    checkHeading(jobHeading, listingTitleSize(width), 'Public board job card');
     checkField(jobSearch, 'Public board');
     checkAction(jobFilter, 'Department filter', { selected: true });
     checkAction(jobAction, 'General application', { primary: true });
@@ -241,7 +243,7 @@ async function run(width) {
     const label = await style(page.locator(`label[for=${JSON.stringify(await firstName.getAttribute('id'))}]`));
     const support = await style(page.getByText('Your personal contact details.', { exact: true }));
     const next = await style(page.getByRole('button', { name: 'Continue', exact: true }));
-    checkHeading(formHeading, width, 'Application');
+    checkHeading(formHeading, sectionTitleSize(width), 'Application');
     checkField(appField, 'Application');
     checkAction(next, 'Continue', { primary: true });
     assert.equal(label.family, body, 'Application label family');
@@ -260,7 +262,7 @@ async function run(width) {
     await page.goto(new URL('/admin', base).href);
     const pipelineTitle = page.getByRole('heading', { name: 'Hiring Pipeline', exact: true });
     const pipeline = await style(pipelineTitle);
-    checkHeading(pipeline, width, 'HR dashboard');
+    checkHeading(pipeline, sectionTitleSize(width), 'HR dashboard');
     await checkFrame(page, 'HR dashboard', pipeline);
     await capture(page, `dashboard-${width}`, pipelineTitle);
 
