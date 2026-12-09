@@ -3,16 +3,16 @@ import { BRAND_LOGO_URL } from '@/lib/brand';
 
 export default function AppFooter() {
   return (
-    <footer className="brand-footer bg-brand border-t border-brand text-white">
+    <footer className="brand-footer bg-brand text-xs">
 
       <div className="brand-container flex flex-col items-center justify-between gap-3 py-8 sm:flex-row">
         <div className="flex items-center gap-3">
           <img src={BRAND_LOGO_URL} alt="Geolabs, Inc." width={36} height={36} className="h-9 w-9 object-contain" />
-          <p className="text-xs text-slate-200">
+          <p>
             © {new Date().getFullYear()} Geolabs, Inc. All rights reserved.
           </p>
         </div>
-        <p className="text-xs text-slate-200">
+        <p>
           94-429 Koaki St, Suite 200 · Waipahu, HI 96797 · Equal Opportunity Employer
         </p>
       </div>

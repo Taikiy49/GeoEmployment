@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Menu, X, Lock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
+function HeaderTrust({ desktop = false }) {
+  return (
+    <div className={desktop ? 'brand-masthead-trust brand-header-trust' : 'brand-masthead-trust'}>
+      <Lock aria-hidden="true" />
+      <span>Secure &amp; Confidential</span>
+    </div>
+  );
+}
+
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const header = useRef(null);
@@ -44,17 +53,14 @@ export default function Header() {
         <Link to="/" state={{ scrollToTop: true }} className="brand-logo" aria-label="Geolabs, Inc. careers home">
           <img
             src="/geolabs-50th-anniversary.png"
-            alt="Geolabs, Inc."
+            alt=""
             width="906"
             height="300"
           />
         </Link>
 
         {/* Trust badge — Desktop */}
-        <div className="brand-header-trust items-center gap-2 ml-auto text-xs font-semibold text-slate-300">
-          <Lock aria-hidden="true" className="w-3.5 h-3.5 text-brand-accent" />
-          Secure & Confidential
-        </div>
+        <HeaderTrust desktop />
 
         {/* Mobile hamburger */}
         <button
@@ -64,7 +70,7 @@ export default function Header() {
           onClick={() => setMobileOpen(o => !o)}
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={mobileOpen}
-          aria-controls="mobile-menu"
+          aria-controls={mobileOpen ? 'mobile-menu' : undefined}
         >
           {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>
@@ -73,10 +79,7 @@ export default function Header() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div id="mobile-menu" className="brand-mobile-menu">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-            <Lock aria-hidden="true" className="w-3.5 h-3.5 text-brand-accent" />
-            Secure & Confidential
-          </div>
+          <HeaderTrust />
         </div>
       )}
     </header>

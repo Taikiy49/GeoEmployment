@@ -168,7 +168,7 @@ export default function JobBoard() {
     <div className="min-h-screen bg-slate-50 font-inter overflow-x-clip">
       <Header />
       <main id="main-content" tabIndex={-1}>
-      <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden bg-slate-950 text-white">
+      <section className="brand-hero relative flex items-center overflow-hidden bg-brand text-white">
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover object-center"
@@ -200,14 +200,14 @@ export default function JobBoard() {
               Shape Hawaiʻi from
               <span className="block text-brand-accent">the ground up.</span>
             </h1>
-            <p className="mt-5 max-w-2xl text-lg sm:text-xl text-slate-200 leading-relaxed">
+            <p className="brand-hero-intro max-w-2xl">
               Join an employee-owned geotechnical engineering and drilling team serving Hawaiʻi and California with technical rigor and lasting community impact.
             </p>
             <a
               href="#open-roles"
-              className="brand-action mt-8 inline-flex items-center gap-3 bg-brand-accent text-brand hover:bg-brand-accent/90 transition-colors"
+              className="brand-action brand-cta brand-cta--yellow"
             >
-              Explore open roles <ChevronRight className="w-4 h-4" />
+              Explore open roles <ChevronRight aria-hidden="true" />
             </a>
           </motion.div>
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10">
@@ -236,7 +236,7 @@ export default function JobBoard() {
       </section>
 
       {/* ── OPEN ROLES ── */}
-      <section id="open-roles" className="brand-section bg-white relative scroll-mt-20">
+      <section id="open-roles" className="brand-section brand-openings relative bg-white">
         <div className="brand-container">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -246,7 +246,7 @@ export default function JobBoard() {
             className="mb-8 max-w-2xl"
           >
             <h2 className="brand-heading text-brand mb-4">Current opportunities</h2>
-            <p className="text-slate-600 text-base">
+            <p className="text-brand-muted">
               {loading ? 'Loading positions…' : `${jobs.length} open position${jobs.length !== 1 ? 's' : ''} across our offices`}
             </p>
           </motion.div>
@@ -264,16 +264,16 @@ export default function JobBoard() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-slate-950">Don’t see the right position?</h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+                <p className="mt-1 max-w-2xl text-brand-muted">
                   Submit a general application and our HR team will review your experience for current or future opportunities at Geolabs, Inc.
                 </p>
               </div>
             </div>
             <Link
               to="/apply"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-hover"
+              className="brand-action brand-cta brand-cta--navy shrink-0"
             >
-              General Application <ChevronRight className="h-4 w-4" />
+              General Application <ChevronRight aria-hidden="true" />
             </Link>
           </motion.div>
 
@@ -367,7 +367,7 @@ export default function JobBoard() {
                         </motion.div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                             <h3 className="text-base font-bold text-gray-900 group-hover:text-brand transition-colors">
+                             <h3 className="brand-listing-title text-brand">
                               {job.title}
                              </h3>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand/10 text-brand-hover border border-brand/20">
@@ -389,7 +389,7 @@ export default function JobBoard() {
                             )}
                           </div>
                           {job.description && (
-                            <p className="text-xs text-gray-600 leading-relaxed line-clamp-1 max-w-2xl">
+                            <p className="line-clamp-1 max-w-2xl text-sm text-brand-muted">
                               {job.description}
                             </p>
                           )}
