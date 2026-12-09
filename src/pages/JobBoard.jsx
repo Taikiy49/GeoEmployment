@@ -263,8 +263,8 @@ export default function JobBoard() {
                 <FileText className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-950">Don’t see the right position?</h2>
-                <p className="mt-1 max-w-2xl text-brand-muted">
+                <h2 className="brand-group-title">Don’t see the right position?</h2>
+                <p className="brand-copy mt-1 max-w-2xl">
                   Submit a general application and our HR team will review your experience for current or future opportunities at Geolabs, Inc.
                 </p>
               </div>
@@ -286,28 +286,27 @@ export default function JobBoard() {
             className="flex flex-col sm:flex-row gap-3 mb-6"
           >
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
               <input
+                type="search"
+                name="position-search"
                 aria-label="Search open positions"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Search positions, departments, locations…"
-                className="w-full h-12 pl-11 pr-4 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-[color,background-color,border-color,box-shadow,transform] text-gray-900 placeholder-gray-500"
+                placeholder="Search open positions…"
+                className="brand-field h-12 w-full pl-11 pr-4"
               />
             </div>
             <div className="flex gap-2 flex-wrap">
               {departments.map(d => (
                 <motion.button
                   key={d}
+                  type="button"
                   onClick={() => setDeptFilter(d)}
                   aria-pressed={deptFilter === d}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
-                  className={`px-4 py-2.5 rounded-lg text-xs font-bold border transition-[color,background-color,border-color,box-shadow,transform] whitespace-nowrap ${
-                    deptFilter === d
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-white text-gray-700 border-gray-300 hover:border-brand hover:text-brand'
-                  }`}
+                  className="brand-control brand-control--outline px-3 py-2"
                 >
                   {d === 'all' ? 'All Departments' : d}
                 </motion.button>
@@ -370,11 +369,11 @@ export default function JobBoard() {
                              <h3 className="brand-listing-title text-brand">
                               {job.title}
                              </h3>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand/10 text-brand-hover border border-brand/20">
+                            <span className="brand-meta rounded-full border border-brand/20 bg-brand/10 px-2 py-0.5 font-semibold text-brand-hover">
                               {EMP_LABELS[job.employmentType] || job.employmentType}
                             </span>
                           </div>
-                          <div className="flex items-center gap-4 text-xs text-gray-600 flex-wrap mb-2">
+                          <div className="brand-meta mb-2 flex flex-wrap items-center gap-4">
                             <span className="font-medium">{job.department}</span>
                             {job.office && (
                               <span className="flex items-center gap-1">
@@ -389,7 +388,7 @@ export default function JobBoard() {
                             )}
                           </div>
                           {job.description && (
-                            <p className="line-clamp-1 max-w-2xl text-sm text-brand-muted">
+                            <p className="brand-support line-clamp-1 max-w-2xl">
                               {job.description}
                             </p>
                           )}

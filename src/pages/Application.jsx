@@ -712,7 +712,7 @@ export default function Application() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35, duration: 0.4 }}
-              className="text-3xl font-bold text-gray-900 mb-3 tracking-tight"
+              className="brand-page-title mb-3"
             >
               You're in the pipeline!
             </motion.h1>
@@ -720,7 +720,7 @@ export default function Application() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4, duration: 0.4 }}
-              className="text-sm text-gray-600 leading-relaxed mb-6"
+              className="brand-copy mb-6"
             >
               Thank you, <strong className="text-gray-900">{formData.firstName}</strong>. Your application for <strong className="text-brand">{requisition?.title || formData.positionAppliedFor || 'this position'}</strong> has been received and our team will review it shortly.
             </motion.p>
@@ -730,12 +730,12 @@ export default function Application() {
               transition={{ delay: 0.5, duration: 0.4 }}
               className="bg-gray-50 rounded-xl border border-gray-200 p-4 mb-8 text-left"
             >
-              <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Confirmation details</div>
-              <div className="text-xs text-gray-600">
+              <div className="brand-label mb-1">Confirmation details</div>
+              <div className="brand-support break-words">
                 {confirmationSent ? 'Confirmation sent to:' : 'Applicant email:'}{' '}
                 <strong className="text-gray-900">{formData.email}</strong>
               </div>
-              <div className="text-xs text-gray-500 mt-1">Application ID: <code className="font-mono text-brand text-[11px]">{submittedId}</code></div>
+              <div className="brand-meta mt-1 break-words">Application ID: <code className="font-mono text-brand">{submittedId}</code></div>
             </motion.div>
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -744,7 +744,7 @@ export default function Application() {
             >
               <Link
                 to="/#open-roles"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg text-sm font-bold bg-brand hover:bg-brand-hover text-white transition-colors"
+                className="brand-control brand-control--primary inline-flex items-center justify-center gap-2 px-6 py-3"
               >
                 <ExternalLink aria-hidden="true" className="w-4 h-4" /> View All Open Positions
               </Link>
@@ -767,7 +767,7 @@ export default function Application() {
           {draftRestored && (
             <div className="flex items-center gap-3 rounded-lg border border-brand-line bg-white px-4 py-1">
               <RotateCcw aria-hidden="true" className="h-4 w-4 shrink-0 text-brand-muted" />
-              <p role="status" className="flex-1 text-sm text-brand">
+              <p role="status" className="brand-support flex-1 text-brand">
                 Your progress has been restored.
               </p>
               <button type="button" onClick={() => setDraftRestored(false)} aria-label="Dismiss restored progress message" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-brand-muted hover:bg-brand-soft"><X aria-hidden="true" className="h-4 w-4" /></button>
@@ -780,11 +780,11 @@ export default function Application() {
                 <>
                   {requisition && (
                     <div className="min-w-0 flex-1 basis-full break-words py-2 sm:basis-auto">
-                      <p className="text-sm font-bold text-brand">{requisition.title}</p>
-                      <p className="text-xs text-brand-muted">{[requisition.department, requisition.office || 'Geolabs, Inc.'].filter(Boolean).join(' · ')}</p>
+                      <p className="brand-group-title text-wrap">{requisition.title}</p>
+                      <p className="brand-meta mt-0.5">{[requisition.department, requisition.office || 'Geolabs, Inc.'].filter(Boolean).join(' · ')}</p>
                     </div>
                   )}
-                  <div role="status" aria-live="polite" aria-atomic="true" className="mr-auto flex items-center gap-1.5 py-1 text-xs text-brand-muted">
+                  <div role="status" aria-live="polite" aria-atomic="true" className="brand-meta mr-auto flex items-center gap-1.5 py-1">
                     {savingRemotely
                       ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
                       : <Cloud aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${savedRemotely ? 'text-green-700' : ''}`} />}
@@ -794,7 +794,7 @@ export default function Application() {
               )}
               <div className="flex min-w-0 flex-wrap items-center gap-x-0.5">
                 {currentStep > 0 && (
-                  <button type="button" onClick={openContinueLink} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-left text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus sm:px-2">
+                  <button type="button" onClick={openContinueLink} className="brand-control inline-flex items-center gap-1.5 px-1 text-left text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus sm:px-2">
                     <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
                   </button>
                 )}
@@ -803,11 +803,11 @@ export default function Application() {
             </div>
             {fixingFromReview && currentStep !== FINAL_REVIEW_STEP && (
               <div className="flex flex-col gap-2 border-b border-brand-line bg-brand-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <p className="text-xs font-bold text-slate-900">Updating your application</p>
+                <p className="brand-label">Updating your application</p>
                 <button
                   type="button"
                   onClick={returnToReview}
-                  className="min-h-11 flex-shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white hover:bg-brand-hover"
+                  className="brand-control brand-control--primary flex-shrink-0 px-3 py-2"
                 >
                   Return to final review
                 </button>
@@ -839,7 +839,7 @@ export default function Application() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" onMouseDown={event => { if (event.target === event.currentTarget) setResumeLinkOpen(false); }}>
           <div ref={resumeDialogRef} role="dialog" aria-modal="true" aria-labelledby="continue-link-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-brand-line bg-white p-5 shadow-xl sm:p-6">
             <div className="flex items-start justify-between gap-4">
-              <h2 id="continue-link-title" className="pt-2 text-xl font-semibold text-brand">Email me a private link</h2>
+              <h2 id="continue-link-title" className="brand-section-title pt-2">Email me a private link</h2>
               <button type="button" onClick={() => setResumeLinkOpen(false)} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-brand-muted hover:bg-brand-soft hover:text-brand" aria-label="Close"><X aria-hidden="true" className="h-4 w-4" /></button>
             </div>
             {resumeLinkStatus === 'sent' ? (
@@ -848,15 +848,15 @@ export default function Application() {
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                   <div><p className="text-sm font-bold text-emerald-900">Private link sent</p><p className="mt-1 text-xs leading-relaxed text-emerald-800">Check <strong>{resumeLinkEmail}</strong>. Your application will now save securely and can be continued on another device.</p></div>
                 </div>
-                <button type="button" data-continue-done onClick={() => setResumeLinkOpen(false)} className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">Done</button>
+                <button type="button" data-continue-done onClick={() => setResumeLinkOpen(false)} className="brand-control brand-control--primary mt-4 w-full px-4 py-2.5">Done</button>
               </div>
             ) : (
               <form noValidate onSubmit={event => { event.preventDefault(); void emailContinueLink(); }}>
-                <p className="mt-3 text-xs leading-relaxed text-slate-600">We’ll securely save your current progress and email a private link that expires in 30 days. Do not forward the email—anyone with the link can access your saved application.</p>
-                <label htmlFor="continue-email" className="mt-5 block text-sm font-semibold text-brand">Email address</label>
-                <input id="continue-email" name="email" type="email" spellCheck={false} value={resumeLinkEmail} onChange={event => setResumeLinkEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" aria-describedby={resumeLinkError ? 'continue-email-error' : undefined} aria-invalid={resumeLinkError ? true : undefined} className="mt-2 h-[52px] w-full rounded-lg border border-brand-line bg-white px-3 text-base text-brand focus:border-brand-focus" />
+                <p className="brand-support mt-3">We’ll securely save your current progress and email a private link that expires in 30 days. Do not forward the email—anyone with the link can access your saved application.</p>
+                <label htmlFor="continue-email" className="brand-label mt-5 block">Email address</label>
+                <input id="continue-email" name="email" type="email" spellCheck={false} value={resumeLinkEmail} onChange={event => setResumeLinkEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" aria-describedby={resumeLinkError ? 'continue-email-error' : undefined} aria-invalid={resumeLinkError ? true : undefined} className="brand-field mt-2 h-[52px] w-full px-3" />
                 {resumeLinkError && <p id="continue-email-error" role="alert" className="mt-2 text-xs font-semibold text-red-700">{resumeLinkError}</p>}
-                <button type="submit" disabled={resumeLinkStatus === 'sending'} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-lg shadow-black/10 hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">
+                <button type="submit" disabled={resumeLinkStatus === 'sending'} className="brand-control brand-control--primary mt-5 inline-flex w-full items-center justify-center gap-2 px-4 disabled:cursor-wait disabled:opacity-60">
                   {resumeLinkStatus === 'sending' ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending private link…</> : <><Mail className="h-4 w-4" /> Email my link</>}
                 </button>
               </form>

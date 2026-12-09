@@ -328,10 +328,22 @@ try {
   await page.waitForURL('**/admin/settings');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of ['/admin', '/admin/jobs', '/admin/applications', new URL(detailUrl).pathname, '/admin/settings']) {
+  const jobPath = new URL(createdJobUrl).pathname;
+  for (const route of ['/admin', '/admin/jobs', jobPath, `${jobPath}/edit`, '/admin/applications', new URL(detailUrl).pathname, '/admin/settings']) {
     await page.goto(`${baseUrl}${route}`);
     await page.locator('main').waitFor();
     if (route === new URL(detailUrl).pathname) await savedStage.waitFor();
+    if (route === jobPath) {
+      await page.getByRole('heading', { name: 'Admin Workflow Test Opening', exact: true }).waitFor();
+      if (screenshotDir) {
+        await waitForOverviewMotion();
+        await page.screenshot({ path: join(screenshotDir, 'admin-job-detail-mobile.png') });
+      }
+    }
+    if (route === `${jobPath}/edit`) {
+      await page.getByLabel('Job Title', { exact: false }).waitFor();
+      if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'admin-job-editor-mobile.png') });
+    }
     if (compactPages[route]) {
       await assertCompactPage(route);
       if (route === '/admin/applications') {

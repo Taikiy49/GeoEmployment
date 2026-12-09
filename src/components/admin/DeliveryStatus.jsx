@@ -10,10 +10,10 @@ const messages = {
 export default function DeliveryStatus({ application, compact = false }) {
   const message = messages[application.deliveryStatus];
   if (!message) return null;
-  if (compact) return <div className="mt-1 text-[10px] font-semibold text-amber-800">{message[0]}</div>;
-  return <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
-    <p className="font-semibold">{message[0]}</p>
-    <p className="mt-1 leading-relaxed">{message[1]}</p>
-    <p className="mt-2 break-all">Application reference: {application.id}</p>
+  if (compact) return <div className="brand-meta mt-1 font-semibold text-amber-800">{message[0]}</div>;
+  return <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+    <p className="brand-label text-amber-950">{message[0]}</p>
+    <p className="brand-support mt-1 text-amber-950">{message[1]}</p>
+    <p className="brand-meta mt-2 [overflow-wrap:anywhere] text-amber-900">Application reference: {application.id}</p>
   </div>;
 }

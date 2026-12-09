@@ -19,7 +19,7 @@ export default function NavigationButtons({
             type="button"
             onClick={onBack}
             disabled={isLoading}
-            className="brand-action flex items-center gap-2 rounded-lg border border-brand-line px-3.5 text-sm font-semibold text-brand-muted transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand disabled:opacity-60 sm:px-6"
+            className="brand-control brand-control--outline flex min-h-[52px] items-center gap-2 px-3.5 disabled:opacity-60 sm:px-6"
           >
             <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
             Back
@@ -33,7 +33,7 @@ export default function NavigationButtons({
             onClick={onNext}
             disabled={isLoading || nextDisabled}
             aria-busy={isLoading || undefined}
-            className="brand-action flex max-w-full items-center gap-2 rounded-lg bg-brand px-3.5 text-sm font-bold text-white transition-colors hover:bg-brand-hover disabled:opacity-60 sm:px-6"
+            className="brand-control brand-control--primary flex min-h-[52px] max-w-full items-center gap-2 px-3.5 disabled:opacity-60 sm:px-6"
           >
             {isLoading
               ? <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 motion-safe:animate-spin" />

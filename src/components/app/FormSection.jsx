@@ -5,12 +5,12 @@ export default function FormSection({ title, description, children, className = 
   return (
     <div className={`space-y-5 ${className}`}>
       {(title || description) && (
-        <div className="pb-4 border-b border-slate-200">
+        <div className="border-b border-brand-line pb-4">
           {title && (
-            <Heading className="text-xl sm:text-2xl font-semibold text-brand tracking-tight">{title}</Heading>
+            <Heading className="brand-section-title break-words">{title}</Heading>
           )}
           {description && (
-            <p className="text-base text-brand-muted mt-2 leading-relaxed max-w-[70ch]">{description}</p>
+            <p className="brand-copy mt-2 max-w-[70ch]">{description}</p>
           )}
         </div>
       )}

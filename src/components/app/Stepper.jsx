@@ -26,7 +26,7 @@ export function clampApplicationTask(step, value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 }
 
-const stageClass = 'flex min-h-11 flex-none scroll-mt-24 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-focus';
+const stageClass = 'brand-control flex flex-none scroll-mt-24 items-center gap-1.5 px-2.5 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-focus';
 
 function TaskMenu({ label, number, tasks, activeTask, completed, onSelect, summaryId }) {
   const changingTask = useRef(false);
@@ -52,7 +52,7 @@ function TaskMenu({ label, number, tasks, activeTask, completed, onSelect, summa
             if (changingTask.current) event.preventDefault();
           }}
         >
-          <Dropdown.Label className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-brand-muted">Jump to a task</Dropdown.Label>
+          <Dropdown.Label className="brand-meta px-2.5 pb-1 pt-1.5 font-semibold">Jump to a task</Dropdown.Label>
           {tasks.map((task, index) => {
             const isActive = index === activeTask;
             const isComplete = completed.has(index);
@@ -110,9 +110,9 @@ export default function Stepper({
     <nav className="space-y-2" aria-label="Application progress">
       <div>
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p id={summaryId} className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-brand">
+          <p id={summaryId} className="brand-label flex flex-wrap items-baseline gap-x-2">
             {hasTaskMenu ? currentTasks[activeTask] : STEPS[currentStep]}
-            {hasTaskMenu && <span className="text-xs font-normal text-brand-muted">Task {activeTask + 1} of {currentTasks.length}</span>}
+            {hasTaskMenu && <span className="brand-meta">Task {activeTask + 1} of {currentTasks.length}</span>}
           </p>
           <span className={`text-xs font-semibold tabular-nums ${currentStep === STEPS.length - 1 && reviewHasBlockers ? 'text-amber-700' : 'text-brand-muted'}`}>
             {currentStep === STEPS.length - 1

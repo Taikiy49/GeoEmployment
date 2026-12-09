@@ -67,7 +67,7 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
               <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 rounded-t-lg border-b border-brand-line bg-brand-soft px-4 sm:px-5">
                 <div className="flex items-center gap-2.5 py-3">
                   <GraduationCap aria-hidden="true" className="size-4 shrink-0 text-brand-muted" />
-                  <h4 id={`${id}-education-${i}`} className="text-sm font-semibold text-brand">Education {i + 1}</h4>
+                  <h4 id={`${id}-education-${i}`} className="brand-group-title">Education {i + 1}</h4>
                 </div>
                 {education.length > 2 && (
                   <button
@@ -115,7 +115,7 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
           ref={addButton}
           type="button"
           onClick={addEducation}
-          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-brand-line bg-white px-3 text-sm font-semibold text-brand transition-colors hover:border-brand hover:bg-brand-soft"
+          className="brand-control brand-control--outline inline-flex items-center gap-2 px-3"
         >
           <Plus aria-hidden="true" className="size-4 shrink-0" /> Add education
         </button>

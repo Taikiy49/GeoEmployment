@@ -4,8 +4,6 @@ import { useParams, Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, FileText, Lock, MessageSquare, Clock, ExternalLink, Send, Shield, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '../../components/admin/AdminLayout';
 import DeliveryStatus from '../../components/admin/DeliveryStatus';
 import { StageBadge } from './Dashboard';
@@ -147,15 +145,15 @@ export default function ApplicationDetail() {
           transition={{ duration: 0.4 }}
           className="flex items-start gap-3"
         >
-          <Link to="/admin/applications" aria-label="Back to applications" className="p-1.5 rounded-lg hover:bg-brand-soft text-brand-muted mt-1">
-            <ChevronLeft className="w-4 h-4" />
+          <Link to="/admin/applications" aria-label="Back to applications" className="brand-control min-w-11 shrink-0 text-brand-muted hover:bg-brand-soft hover:text-brand">
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           </Link>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-semibold text-navy">{app.firstName} {app.lastName}</h1>
+              <h1 className="brand-page-title min-w-0 [overflow-wrap:anywhere]">{app.firstName} {app.lastName}</h1>
               <StageBadge stage={app.stage} />
             </div>
-            <div className="text-xs text-brand-muted mt-0.5">
+            <div className="brand-support mt-1 [overflow-wrap:anywhere]">
               {app.email} · Applied {new Date(app.submittedAt || app.created_date).toLocaleDateString()} · {app.requisitionTitle || app.positionAppliedFor || 'Position TBD'}
             </div>
           </div>
@@ -168,7 +166,7 @@ export default function ApplicationDetail() {
           transition={{ duration: 0.4, delay: 0.1 }}
           className="bg-white rounded-xl border border-brand-line shadow-sm p-5"
         >
-          <h2 id="candidate-status-heading" className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-3">Move Candidate</h2>
+          <h2 id="candidate-status-heading" className="brand-section-title mb-3">Move Candidate</h2>
           <div role="group" aria-labelledby="candidate-status-heading" className="flex flex-wrap gap-2">
             {APPLICATION_STAGES.map((stage) => (
               <button
@@ -177,12 +175,12 @@ export default function ApplicationDetail() {
                 aria-pressed={currentStage === stage}
                 aria-haspopup={currentStage === stage ? undefined : 'dialog'}
                 onClick={(event) => handleStageChange(event, stage)}
-                className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                className={`brand-control px-4 ${
                   currentStage === stage
-                    ? 'bg-navy text-white border-navy cursor-default'
+                    ? 'brand-control--primary cursor-default'
                     : stage === 'rejected'
                       ? 'bg-white text-red-700 border-red-200 hover:bg-red-50'
-                      : 'bg-white text-navy border-brand-line hover:bg-brand-soft'
+                      : 'brand-control--outline'
                 }`}
               >
                 {APPLICATION_STAGE_LABELS[stage]}
@@ -232,10 +230,10 @@ export default function ApplicationDetail() {
                   <div className="space-y-4">
                     {formData.employment.filter(e => e.company).map((e, i) => (
                       <div key={i} className="border-l-2 border-bronze-soft pl-4">
-                        <div className="font-medium text-sm text-navy">{e.position}</div>
-                        <div className="text-xs text-brand">{e.company}</div>
-                        <div className="text-[10px] text-brand-muted">{e.dateFrom} – {e.dateTo || 'Present'}</div>
-                        {e.duties && <div className="text-xs text-brand-muted mt-1">{e.duties}</div>}
+                        <div className="brand-label [overflow-wrap:anywhere]">{e.position}</div>
+                        <div className="brand-support [overflow-wrap:anywhere] text-brand">{e.company}</div>
+                        <div className="brand-meta [overflow-wrap:anywhere]">{e.dateFrom} – {e.dateTo || 'Present'}</div>
+                        {e.duties && <div className="brand-support mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{e.duties}</div>}
                       </div>
                     ))}
                   </div>
@@ -253,8 +251,8 @@ export default function ApplicationDetail() {
                     const school = [entry.institution, entry.location].filter(Boolean).join(' · ');
                     return (
                       <div key={i} className="border-l-2 border-bronze-soft pl-4">
-                        {credential && <div className="font-medium text-sm text-navy">{credential}</div>}
-                        {school && <div className="text-xs text-brand">{school}</div>}
+                        {credential && <div className="brand-label [overflow-wrap:anywhere]">{credential}</div>}
+                        {school && <div className="brand-support [overflow-wrap:anywhere] text-brand">{school}</div>}
                       </div>
                     );
                   })}
@@ -284,12 +282,12 @@ export default function ApplicationDetail() {
                 <div className="space-y-4">
                   {formData.references.filter(r => r.name).map((r, i) => (
                     <div key={i} className="border-l-2 border-bronze-soft pl-4">
-                      <div className="font-medium text-sm text-navy">{r.name}</div>
-                      {(r.company || r.organization) && <div className="text-xs text-brand">{r.company || r.organization}</div>}
+                      <div className="brand-label [overflow-wrap:anywhere]">{r.name}</div>
+                      {(r.company || r.organization) && <div className="brand-support [overflow-wrap:anywhere] text-brand">{r.company || r.organization}</div>}
                       <div className="flex flex-wrap gap-3 mt-1">
-                        {r.phone && <span className="text-[10px] text-brand-muted">📞 {r.phone}</span>}
-                        {r.email && <span className="text-[10px] text-brand-muted">✉ {r.email}</span>}
-                        {r.relationship && <span className="text-[10px] text-brand-muted">{r.relationship}</span>}
+                        {r.phone && <span className="brand-meta [overflow-wrap:anywhere]">{r.phone}</span>}
+                        {r.email && <span className="brand-meta [overflow-wrap:anywhere]">{r.email}</span>}
+                        {r.relationship && <span className="brand-meta [overflow-wrap:anywhere]">{r.relationship}</span>}
                       </div>
                     </div>
                   ))}
@@ -322,15 +320,15 @@ export default function ApplicationDetail() {
 
             {/* EEO section - access restricted */}
             <div className="bg-white rounded-xl border border-brand-line shadow-sm p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Shield className="w-4 h-4 text-purple-600" />
-                  <h2 className="text-sm font-semibold text-navy">Self-Identification Data</h2>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">Restricted</span>
+                  <h2 className="brand-section-title">Self-Identification Data</h2>
+                  <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-800">Restricted</span>
                 </div>
                 <button
                   onClick={() => setShowEEO(!showEEO)}
-                  className="text-[11px] text-purple-600 hover:underline flex items-center gap-1"
+                  type="button" aria-expanded={showEEO} className="brand-control gap-2 px-2 text-purple-800 hover:bg-purple-50"
                 >
                   <Lock className="w-3 h-3" />
                   {showEEO ? 'Hide' : 'Reveal (HR Only)'}
@@ -343,49 +341,49 @@ export default function ApplicationDetail() {
                   <DataRow label="Veteran Status" value={veteranStatusLabel(app.eeoData?.veteranStatus || formData.veteranStatus)} />
                 </div>
               ) : (
-                <p className="text-xs text-brand-muted italic">EEO and veteran data is access-restricted. Click Reveal to view (HR Admin only).</p>
+                <p className="brand-support">EEO and veteran data is access-restricted. Click Reveal to view (HR Admin only).</p>
               )}
             </div>
 
             {/* Notes */}
             <div className="bg-white rounded-xl border border-brand-line shadow-sm p-5">
-              <h2 className="text-sm font-semibold text-navy mb-4 flex items-center gap-2">
+              <h2 className="brand-section-title mb-4 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-bronze" /> Recruiter Notes
               </h2>
               <div className="space-y-3 mb-4">
-                {notes.length === 0 && <p className="text-xs text-brand-muted italic">No notes yet.</p>}
+                {notes.length === 0 && <p className="brand-support">No notes yet.</p>}
                 {[...notes].reverse().map((n, i) => (
                   <div key={i} className="flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-bronze-soft flex items-center justify-center flex-shrink-0">
                       <span className="text-[10px] font-bold text-bronze-dark">{(n.authorName || 'A')[0]}</span>
                     </div>
-                    <div className="flex-1 bg-brand-soft rounded-lg px-3 py-2.5">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[11px] font-medium text-brand">{n.authorName || n.authorEmail}</span>
-                        <span className="text-[10px] text-brand-muted">{new Date(n.createdAt).toLocaleString()}</span>
+                    <div className="min-w-0 flex-1 rounded-lg bg-brand-soft px-3 py-2.5 [overflow-wrap:anywhere]">
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                        <span className="brand-label">{n.authorName || n.authorEmail}</span>
+                        <span className="brand-meta [overflow-wrap:anywhere]">{new Date(n.createdAt).toLocaleString()}</span>
                       </div>
-                      <p className="text-xs text-brand leading-relaxed">{n.note}</p>
+                      <p className="brand-support whitespace-pre-wrap text-brand">{n.note}</p>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="flex gap-2">
-                <Textarea
+                <textarea
                   aria-label="Recruiter note"
                   value={newNote}
                   onChange={e => setNewNote(e.target.value)}
                   placeholder="Add a recruiter note..."
                   rows={2}
-                  className="text-sm flex-1 resize-none"
+                  className="brand-field flex-1 resize-y px-3 py-2.5"
                 />
-                <Button
+                <button
                   aria-label="Save recruiter note"
                   onClick={handleAddNote}
                   disabled={savingNote || !newNote.trim()}
-                  className="rounded-lg px-4 h-auto bg-bronze hover:bg-bronze-dark text-white self-end"
+                  className="brand-control brand-control--primary shrink-0 self-end px-4 disabled:opacity-60"
                 >
                   {savingNote ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Send className="w-4 h-4" />}
-                </Button>
+                </button>
               </div>
               </div>
               </motion.div>
@@ -395,14 +393,14 @@ export default function ApplicationDetail() {
             {/* Resume */}
             {app.resumeFileUrl && (
               <div className="bg-white rounded-xl border border-brand-line shadow-sm p-4">
-                <h3 className="text-xs font-semibold text-navy mb-3 flex items-center gap-1.5">
+                <h3 className="brand-group-title mb-3 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-bronze" /> Resume
                 </h3>
                 <a
                   href={app.resumeFileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-xs text-bronze hover:underline"
+                  className="brand-label flex items-center gap-2 text-brand hover:underline"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> View / Download Resume
                 </a>
@@ -411,7 +409,7 @@ export default function ApplicationDetail() {
 
             {(app.documents || []).length > 0 && (
               <div className="bg-white rounded-xl border border-brand-line shadow-sm p-4">
-                <h3 className="text-xs font-semibold text-navy mb-3 flex items-center gap-1.5">
+                <h3 className="brand-group-title mb-3 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-bronze" /> Application Files
                 </h3>
                 <div className="space-y-2.5">
@@ -421,7 +419,7 @@ export default function ApplicationDetail() {
                       href={document.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-start gap-2 text-xs text-bronze hover:underline"
+                      className="brand-label flex items-start gap-2 [overflow-wrap:anywhere] text-brand hover:underline"
                     >
                       {document.restricted ? <Lock className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-purple-600" /> : <Download className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />}
                       <span>{document.label}{document.restricted ? ' (Restricted)' : ''}</span>
@@ -433,14 +431,14 @@ export default function ApplicationDetail() {
 
             {/* Recruiter assignment */}
             <div className="bg-white rounded-xl border border-brand-line shadow-sm p-4">
-              <h3 className="text-xs font-semibold text-navy mb-2">Recruiter</h3>
-              <p className="text-xs text-brand-muted">{app.assignedRecruiterEmail || 'Unassigned'}</p>
+              <h3 className="brand-group-title mb-2">Recruiter</h3>
+              <p className="brand-support [overflow-wrap:anywhere]">{app.assignedRecruiterEmail || 'Unassigned'}</p>
             </div>
 
             {/* Stage history */}
             {(app.stageHistory || []).length > 0 && (
               <div className="bg-white rounded-xl border border-brand-line shadow-sm p-4">
-                <h3 className="text-xs font-semibold text-navy mb-3 flex items-center gap-1.5">
+                <h3 className="brand-group-title mb-3 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-bronze" /> Stage History
                 </h3>
                 <div className="space-y-2">
@@ -448,12 +446,12 @@ export default function ApplicationDetail() {
                     <div key={i} className="flex items-start gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-bronze mt-1.5 flex-shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-brand">{HISTORY_STAGE_LABELS[h.stage] || h.stage}</div>
-                        <div className="text-[10px] text-brand-muted">{new Date(h.changedAt).toLocaleDateString()} · {h.changedBy}</div>
+                        <div className="brand-label">{HISTORY_STAGE_LABELS[h.stage] || h.stage}</div>
+                        <div className="brand-meta [overflow-wrap:anywhere]">{new Date(h.changedAt).toLocaleDateString()} · {h.changedBy}</div>
                         {h.stage === 'rejected' && h.rejectionReason && (
-                          <div className="mt-2 rounded-md bg-brand-soft px-2.5 py-2 text-xs">
-                            <p className="font-medium text-navy">Rejection reason</p>
-                            <p className="mt-0.5 whitespace-pre-wrap break-words text-brand">{h.rejectionReason}</p>
+                          <div className="brand-support mt-2 rounded-md bg-brand-soft px-2.5 py-2">
+                            <p className="brand-label">Rejection reason</p>
+                            <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere] text-brand">{h.rejectionReason}</p>
                           </div>
                         )}
                       </div>
@@ -466,10 +464,10 @@ export default function ApplicationDetail() {
             {/* Audit trail */}
             {(app.auditTrail || []).length > 0 && (
               <div className="bg-brand-soft rounded-xl border border-brand-line p-4">
-                <h3 className="text-xs font-semibold text-brand-muted mb-2">Audit Trail</h3>
+                <h3 className="brand-group-title mb-2">Audit Trail</h3>
                 <div className="space-y-1.5">
                   {[...(app.auditTrail || [])].reverse().slice(0, 8).map((a, i) => (
-                    <div key={i} className="text-[10px] text-brand-muted">
+                    <div key={i} className="brand-meta [overflow-wrap:anywhere]">
                       <span className="text-brand-muted">{a.action}</span> — {a.performedBy} · {new Date(a.performedAt).toLocaleDateString()}
                     </div>
                   ))}
@@ -495,8 +493,8 @@ export default function ApplicationDetail() {
             }}
             onPointerDownOutside={(event) => event.preventDefault()}
           >
-            <Dialog.Title className="text-lg font-semibold text-navy">Move Candidate?</Dialog.Title>
-            <Dialog.Description className="mt-1 text-sm leading-relaxed text-brand-muted">
+            <Dialog.Title className="brand-section-title">Move Candidate?</Dialog.Title>
+            <Dialog.Description className="brand-support mt-1">
               This updates the status in the HR portal. No email is sent.
             </Dialog.Description>
             <form className="mt-4 space-y-4" onSubmit={handleStageChangeConfirmed} aria-busy={updatingStage}>
@@ -508,11 +506,11 @@ export default function ApplicationDetail() {
               </div>
               {confirmStage === 'rejected' && (
                 <div>
-                  <label htmlFor="rejection-reason" className="text-sm font-medium text-navy">
+                  <label htmlFor="rejection-reason" className="brand-label">
                     Rejection reason <span className="font-normal text-brand-muted">(optional)</span>
                   </label>
-                  <p id="rejection-reason-help" className="mt-1 text-xs leading-relaxed text-brand-muted">Visible only to authorized HR staff in this portal.</p>
-                  <Textarea
+                  <p id="rejection-reason-help" className="brand-meta mt-1">Visible only to authorized HR staff in this portal.</p>
+                  <textarea
                     id="rejection-reason"
                     aria-describedby="rejection-reason-help"
                     value={rejectionReason}
@@ -520,18 +518,18 @@ export default function ApplicationDetail() {
                     maxLength={REJECTION_REASON_LIMIT}
                     readOnly={updatingStage}
                     rows={4}
-                    className="mt-2 min-h-24 resize-y text-base sm:text-sm"
+                    className="brand-field mt-2 min-h-24 resize-y px-3 py-2.5"
                   />
                 </div>
               )}
               {stageError && <p role="alert" className="text-sm font-medium text-red-700">{stageError}</p>}
               <div className="flex flex-wrap justify-end gap-2 border-t border-brand-line pt-4">
-                <Button ref={cancelStageButton} type="button" variant="outline" className="min-h-11" onClick={closeStageDialog} disabled={updatingStage}>
+                <button ref={cancelStageButton} type="button" className="brand-control brand-control--outline px-4 disabled:opacity-60" onClick={closeStageDialog} disabled={updatingStage}>
                   Cancel
-                </Button>
-                <Button type="submit" className={`min-h-11 text-white ${confirmStage === 'rejected' ? 'bg-red-700 hover:bg-red-800' : 'bg-navy hover:bg-navy/90'}`} disabled={updatingStage}>
+                </button>
+                <button type="submit" className={`brand-control px-4 disabled:opacity-60 ${confirmStage === 'rejected' ? 'bg-red-700 text-white hover:bg-red-800' : 'brand-control--primary'}`} disabled={updatingStage}>
                   {updatingStage ? 'Saving…' : `Yes, move to ${APPLICATION_STAGE_LABELS[confirmStage]}`}
-                </Button>
+                </button>
               </div>
             </form>
           </Dialog.Content>
@@ -544,7 +542,7 @@ export default function ApplicationDetail() {
 function DataSection({ title, children }) {
   return (
     <div className="bg-white rounded-xl border border-brand-line shadow-sm p-5">
-      <h2 className="text-sm font-semibold text-navy mb-3 border-b border-brand-soft pb-2">{title}</h2>
+      <h2 className="brand-section-title mb-3 border-b border-brand-line pb-2">{title}</h2>
       {children}
     </div>
   );
@@ -552,9 +550,9 @@ function DataSection({ title, children }) {
 
 function DataRow({ label, value, className = '' }) {
   return (
-    <div className={className}>
-      <div className="text-[10px] text-brand-muted uppercase tracking-wide">{label}</div>
-      <div className="text-xs text-brand mt-0.5 leading-relaxed">{value || '—'}</div>
+    <div className={`min-w-0 ${className}`}>
+      <div className="brand-meta font-semibold">{label}</div>
+      <div className="brand-support mt-0.5 [overflow-wrap:anywhere] text-brand">{value || '—'}</div>
     </div>
   );
 }

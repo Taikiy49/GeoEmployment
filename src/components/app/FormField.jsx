@@ -43,12 +43,12 @@ export default function FormField({
     return () => observer.disconnect();
   }, [value, rows, type]);
 
-  const inputClass = "w-full min-h-[52px] px-4 py-3 text-base rounded-lg border border-brand-line bg-white text-brand placeholder:text-brand-muted focus:outline-none focus:ring-2 focus:ring-brand-focus focus:border-brand-focus transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  const inputClass = "brand-field w-full min-h-[52px] px-4 py-3 focus:border-brand-focus disabled:opacity-50 disabled:cursor-not-allowed motion-safe:transition-colors";
 
   return (
     <div className={`min-w-0 max-w-full ${className}`}>
       {label && (
-        <label htmlFor={id} className="block text-sm font-semibold text-brand mb-2">
+        <label htmlFor={id} className="brand-label mb-2 block">
           {label}
           {required && <span className="text-brand ml-1">*</span>}
         </label>
@@ -56,7 +56,7 @@ export default function FormField({
 
       {type === 'select' ? (
         <Select value={value || ''} onValueChange={onChange} disabled={disabled}>
-          <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} aria-describedby={hintId} className="h-[52px] text-base rounded-lg border-brand-line bg-white text-brand focus:ring-2 focus:ring-brand-focus focus:border-brand-focus">
+          <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} aria-describedby={hintId} className="brand-field h-[52px] border-[var(--scrollbar-thumb)] bg-white text-base text-brand focus:border-brand-focus focus:ring-2 focus:ring-brand-focus">
             <SelectValue placeholder={placeholder || 'Select…'} />
           </SelectTrigger>
           <SelectContent collisionPadding={12} className="rounded-lg border-brand-line bg-white text-brand shadow-lg motion-reduce:animate-none">
@@ -106,7 +106,7 @@ export default function FormField({
       )}
 
       {hint && (
-        <p id={hintId} className="text-xs text-brand-muted mt-2 leading-relaxed">{hint}</p>
+        <p id={hintId} className="brand-meta mt-2">{hint}</p>
       )}
     </div>
   );

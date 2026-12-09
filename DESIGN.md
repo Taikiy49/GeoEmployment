@@ -41,7 +41,7 @@ Semantic validation/success/warning colors remain distinct and retain labels/ico
 
 Self-host Montserrat 500–800 for headings and DM Sans 400–700 for reading and controls, matching GeoWeb's font packages. Latin subsets include Hawaiian punctuation and normal English text; system fallbacks remain available. No remote font request.
 
-Body: 17px desktop / 16px at 640px and below, line-height 1.7. Form inputs: 16px, with 14px labels and 12px supporting hints. Form section headings: 20–24px. Public Careers matches the GeoWeb Careers page: Montserrat 600, hero clamp(40px, 4.4vw, 64px) or 44px at 640px and below, editorial section headings clamp(28px, 2.7vw, 40px), and listing titles clamp(21px, 1.65vw, 26px). The hero lead is DM Sans 20px (18px at 900px and below) at 1.75 line-height, with GeoWeb’s light text color for slate backgrounds. Compact HR metadata retains its existing utility scale. PDF typography stays Arial except typed signatures on original forms, which use bundled Allura to match the document editor. Regular answers and initials retain normal lettering. Signature inputs are left-aligned with normal letter spacing; original field geometry remains unchanged.
+Body: 17px desktop / 16px at 640px and below, line-height 1.7. The job board, applicant form and HR workspace share Montserrat 600 for page titles (28–40px), section and listing titles (21–26px), and group titles (16px). DM Sans handles form inputs and reading copy (16px), labels and actions (14px semibold), supporting copy (14px), and compact metadata (12px). Use the shared `brand-*` roles in `src/index.css` for equivalent elements instead of assigning unrelated utility sizes on each screen. Public Careers retains GeoWeb’s hero title clamp(40px, 4.4vw, 64px), or 44px at 640px and below, and its 20px hero lead (18px at 900px and below) at 1.75 line-height. PDF typography stays Arial except typed signatures on original forms, which use bundled Allura to match the document editor. Regular answers, initials, and original field geometry are unchanged.
 
 ## Layout
 
@@ -55,7 +55,7 @@ Use white/soft-gray surfaces and quiet separators. Preserve useful panel boundar
 
 ## Shapes
 
-GeoWeb's 2px control radius; application grouping panels use 6–8px as a deliberate product adaptation. Circular step numbers, status pills and media controls retain their semantic shapes. Primary application navigation targets are at least 52px high; step/task targets at least 44px.
+GeoWeb's 2px control radius; application grouping panels use 6–8px as a deliberate product adaptation. Shared fields use a higher-contrast neutral boundary and the existing gold focus indicator. Circular step numbers, status pills and media controls retain their semantic shapes. Primary application navigation targets are at least 52px high; other shared actions and step/task targets at least 44px.
 
 ## Components
 
@@ -71,5 +71,6 @@ Stepper shows one horizontal stage rail and a short current-task summary. The ac
 - Keep all applicant/HR actions, focus recovery and reduced-motion behavior.
 - Verify fonts, colors, contrast, mobile overflow, open selects, and draft/submission workflows.
 - Run `npm run test:official-brand` against the local preview. Set `GEOWEB_REFERENCE_URL=https://test.geolabs.net` to compare the same viewports directly with GeoWeb’s Careers page.
+- Run `npm run test:shared-brand` to verify the same type and control roles across Careers, the application, and HR with local synthetic data.
 - Do not deploy or send real applications/emails as part of visual testing.
 - Do not replace authentic assets or invent company claims.

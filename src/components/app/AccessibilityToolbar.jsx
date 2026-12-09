@@ -189,24 +189,24 @@ export default function AccessibilityToolbar({ targetSelector, contentKey }) {
       <div className="flex flex-wrap items-center gap-2">
         {supported ? (
           <div ref={controlsRef} className="flex flex-wrap items-center gap-2">
-            <button ref={primaryButtonRef} type="button" onClick={start} aria-describedby={descriptionId} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
+            <button ref={primaryButtonRef} type="button" onClick={start} aria-describedby={descriptionId} className="brand-control inline-flex items-center gap-2 px-2 py-2 text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
               {state === 'idle' ? <CirclePlay aria-hidden="true" className="h-4 w-4" /> : <RotateCcw aria-hidden="true" className="h-4 w-4" />}
               {primaryLabel}
             </button>
             {state !== 'idle' && (
               <>
-                <button type="button" onClick={togglePause} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                <button type="button" onClick={togglePause} className="brand-control brand-control--outline inline-flex items-center gap-2 px-3 py-2">
                   {state === 'paused' ? <CirclePlay aria-hidden="true" className="h-4 w-4" /> : <CirclePause aria-hidden="true" className="h-4 w-4" />}
                   {state === 'paused' ? 'Resume' : 'Pause'}
                 </button>
-                <button type="button" onClick={() => stop()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                <button type="button" onClick={() => stop()} className="brand-control brand-control--outline inline-flex items-center gap-2 px-3 py-2">
                   <Square aria-hidden="true" className="h-3.5 w-3.5" /> Stop
                 </button>
               </>
             )}
           </div>
         ) : (
-          <p className="text-xs font-semibold text-slate-600">Read-aloud is not supported by this browser.</p>
+          <p className="brand-meta">Read-aloud is not supported by this browser.</p>
         )}
       </div>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{status}</p>

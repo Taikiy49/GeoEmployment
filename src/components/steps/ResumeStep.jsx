@@ -220,9 +220,9 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                   ? <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-emerald-700" />
                   : <FileText aria-hidden="true" className="h-6 w-6 shrink-0 text-brand-muted" />}
                 <div className="min-w-0 text-left">
-                  <p className="text-sm font-medium text-brand [overflow-wrap:anywhere]">{formData.resumeFileName || 'Resume uploaded'}</p>
+                  <p className="brand-label [overflow-wrap:anywhere]">{formData.resumeFileName || 'Resume uploaded'}</p>
                   {formData.resumeFileSize > 0 && (
-                    <p className="mt-0.5 text-xs text-brand-muted">
+                    <p className="brand-meta mt-0.5">
                       {formData.resumeFileSize < 1024 ? 'Less than 1 KB' : `${(formData.resumeFileSize / 1024).toFixed(1)} KB`}
                     </p>
                   )}
@@ -240,14 +240,14 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
             ) : (
               <>
                 <Upload aria-hidden="true" className="mx-auto mb-3 h-10 w-10 text-brand-muted" />
-                <p className="text-sm font-medium text-brand">Drag & drop your resume here</p>
-                <p className="mt-1 text-xs text-brand-muted">PDF, DOC, DOCX, TXT · Max 2 MB</p>
+                <p className="brand-label">Drag & drop your resume here</p>
+                <p className="brand-meta mt-1">PDF, DOC, DOCX, TXT · Max 2 MB</p>
               </>
             )}
-            <p role="status" className={isAttached ? 'mt-2 text-xs text-brand-muted' : 'sr-only'}>
+            <p role="status" className={isAttached ? 'brand-meta mt-2' : 'sr-only'}>
               {isAttached ? 'Resume attached and ready to send with your application.' : ''}
             </p>
-            <span aria-hidden="true" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-line bg-white px-4 py-2 text-sm font-semibold text-brand">
+            <span aria-hidden="true" className="brand-control brand-control--outline mt-3 inline-flex items-center px-4 py-2">
               {chooseLabel}
             </span>
           </div>
@@ -276,8 +276,8 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-sm font-bold text-slate-950">Save time with resume autofill</h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <h4 className="brand-group-title">Save time with resume autofill</h4>
+                  <p className="brand-support mt-1 max-w-[70ch]">
                     Résumé autofill can extract contact information, employment, education, credentials, skills, software, and professional references for your review.
                   </p>
                 </div>
@@ -288,12 +288,12 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                   <button
                     type="button"
                     onClick={analyzeResume}
-                    className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover sm:w-auto"
+                    className="brand-control brand-control--primary mt-4 inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 sm:w-auto"
                   >
                     <Sparkles aria-hidden="true" className="h-4 w-4" />
                     Autofill from this resume
                   </button>
-                  <div className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-slate-500">
+                  <div className="brand-meta mt-3 flex max-w-[70ch] items-start gap-2">
                     <ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                     <span>By selecting autofill, a temporary copy is processed securely only to extract application details. Nothing is applied until you review and approve it.</span>
                   </div>
@@ -311,8 +311,8 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                 <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">Resume details are ready</p>
-                      <p className="mt-1 text-[11px] text-slate-500">Review every autofilled answer as you continue through the application.</p>
+                      <p className="brand-label">Resume details are ready</p>
+                      <p className="brand-meta mt-1">Review every autofilled answer as you continue through the application.</p>
                     </div>
                     <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
                       {countResumeValues(parsedResume.data)} details
@@ -338,7 +338,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                     <button
                       type="button"
                       onClick={applyAutofill}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+                      className="brand-control brand-control--primary inline-flex items-center justify-center gap-2 px-4 py-2.5"
                     >
                       <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                       Apply resume details
@@ -346,7 +346,7 @@ export default function ResumeStep({ formData, setFormData, onNext, onBack, resu
                     <button
                       type="button"
                       onClick={resetAnalysis}
-                      className="min-h-11 rounded-lg border border-brand-line px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-soft"
+                      className="brand-control brand-control--outline px-4 py-2.5"
                     >
                       Not now
                     </button>

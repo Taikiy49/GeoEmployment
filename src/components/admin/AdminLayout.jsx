@@ -18,7 +18,7 @@ function AdminBrand() {
   return (
     <div className="flex w-fit items-center gap-2.5" translate="no">
       <img src={BRAND_LOGO_URL} alt="" width={44} height={44} className="size-9 shrink-0 object-contain lg:size-11" />
-      <span className="whitespace-nowrap text-base font-bold leading-tight text-white">Geolabs, Inc.</span>
+      <span className="brand-group-title whitespace-nowrap text-white">Geolabs, Inc.</span>
     </div>
   );
 }
@@ -30,12 +30,12 @@ function AccountMenu({ name }) {
         aria-label={name}
         className="group flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-white/10 focus-visible:ring-inset focus-visible:ring-brand-accent focus-visible:ring-offset-0 data-[state=open]:bg-white/10"
       >
-        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand-accent/20 bg-brand-accent/10 text-[10px] font-bold text-brand-accent">
+        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand-accent/20 bg-brand-accent/10 text-xs font-semibold text-brand-accent">
           {name.charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[11px] font-semibold text-white">{name}</span>
-          <span className="block text-[10px] text-slate-400">HR Admin</span>
+          <span className="brand-label block truncate text-white">{name}</span>
+          <span className="brand-meta block text-[color:var(--brand-on-slate)]">HR Admin</span>
         </span>
         <ChevronUp aria-hidden="true" className="size-3.5 shrink-0 text-slate-300 group-data-[state=open]:rotate-180" />
       </Dropdown.Trigger>
@@ -80,10 +80,10 @@ export default function AdminLayout({ children }) {
         to={item.to}
         aria-current={active ? 'page' : undefined}
         onClick={() => setMobileOpen(false)}
-        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] ${
+        className={`brand-label flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors motion-reduce:transition-none ${
           active
             ? 'bg-brand-accent text-brand border border-brand-accent'
-            : 'text-slate-300 hover:bg-white/10 hover:text-white border border-transparent'
+            : 'border border-transparent text-[color:var(--brand-nav-text)] hover:bg-white/10 hover:text-white'
         }`}
       >
         <item.icon className={`w-4 h-4 flex-shrink-0 ${active ? 'text-brand' : ''}`} />
@@ -112,7 +112,7 @@ export default function AdminLayout({ children }) {
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 text-[11px] text-slate-400 hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/10"
+            className="brand-label flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-[color:var(--brand-nav-text)] transition-colors hover:bg-white/10 hover:text-white"
           >
             <Shield className="w-3.5 h-3.5" />
             Applicant Portal
@@ -138,11 +138,12 @@ export default function AdminLayout({ children }) {
             <Sidebar />
           </aside>
           <button
+            type="button"
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
-            className="absolute top-4 left-60 z-50 p-2 rounded-lg bg-brand border border-white/10 text-white"
+            className="absolute left-60 top-4 z-50 grid size-11 place-items-center rounded-lg border border-white/10 bg-brand text-white focus-visible:ring-brand-accent"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       )}

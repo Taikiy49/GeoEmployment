@@ -23,12 +23,12 @@ function CollapsibleCard({ title, children }) {
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(v => !v)}
-        className="flex min-h-11 w-full scroll-mt-24 items-center justify-between gap-3 px-1 py-2 text-left text-sm font-semibold text-brand hover:bg-brand-soft motion-safe:transition-colors"
+        className="brand-label flex min-h-11 w-full scroll-mt-24 items-center justify-between gap-3 px-1 py-2 text-left hover:bg-brand-soft motion-safe:transition-colors"
       >
         <span>{title}</span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-brand-muted motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      <div id={contentId} hidden={!open} className="px-1 pb-3 text-sm leading-relaxed text-brand-muted">
+      <div id={contentId} hidden={!open} className="brand-support px-1 pb-3">
         {children}
       </div>
     </div>
@@ -49,8 +49,8 @@ function JobPanel({ job }) {
         className={`flex min-h-14 w-full scroll-mt-24 items-start justify-between gap-3 rounded-md px-3 py-3.5 text-left hover:bg-brand-soft motion-safe:transition-colors sm:px-4 ${open ? 'bg-brand-soft' : 'bg-white'}`}
       >
         <span className="min-w-0 flex-1 break-words">
-          <span className="block text-base font-semibold leading-snug text-brand">{job.title}</span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-brand-muted">
+          <span className="brand-group-title block text-wrap">{job.title}</span>
+          <span className="brand-meta mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {job.department && (
               <span className="flex min-w-0 items-center gap-1.5">
                 <Briefcase aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> {job.department}
@@ -77,27 +77,27 @@ function JobPanel({ job }) {
       </button>
 
       <div id={contentId} hidden={!open} className="space-y-4 break-words px-3 pb-5 pt-4 sm:px-4">
-          <p className="text-xs leading-relaxed text-brand-muted">
+          <p className="brand-meta">
             GEOLABS, INC. · Geotechnical Engineering and Drilling Services<br />
             94-429 Koaki Street, Suite 200 · Waipahu, Hawaii 96797<br />
             Telephone: (808) 841-5064 · hawaii@geolabs.net · Hawaii · California
           </p>
 
           {job.description && (
-            <p className="whitespace-pre-line text-sm leading-relaxed text-brand">{job.description}</p>
+            <p className="brand-copy max-w-[70ch] whitespace-pre-line text-brand">{job.description}</p>
           )}
 
           {job.requiredQualifications && (
             <div>
-              <h4 className="mb-1.5 text-sm font-semibold text-brand">Requirements</h4>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-brand-muted">{job.requiredQualifications}</p>
+              <h4 className="brand-group-title mb-1.5">Requirements</h4>
+              <p className="brand-support max-w-[70ch] whitespace-pre-line">{job.requiredQualifications}</p>
             </div>
           )}
 
           {job.preferredQualifications && (
             <div>
-              <h4 className="mb-1.5 text-sm font-semibold text-brand">Preferred Qualifications</h4>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-brand-muted">{job.preferredQualifications}</p>
+              <h4 className="brand-group-title mb-1.5">Preferred Qualifications</h4>
+              <p className="brand-support max-w-[70ch] whitespace-pre-line">{job.preferredQualifications}</p>
             </div>
           )}
 
@@ -133,16 +133,16 @@ export default function StartStep({ onNext, requisition }) {
     <div className="mx-auto max-w-5xl py-2 sm:py-4">
       <div className="grid items-start gap-5 border-b border-brand-line pb-6 sm:gap-8 sm:pb-8 lg:grid-cols-[minmax(0,1.8fr)_minmax(16rem,1fr)]">
         <div className="min-w-0">
-          <h2 className="break-words text-2xl font-bold leading-tight text-brand sm:text-3xl">
+          <h2 className="brand-page-title break-words">
             {requisition?.title || 'General Application'}
           </h2>
-          <p className="mt-3 max-w-[66ch] text-sm leading-relaxed text-brand-muted sm:text-base">
+          <p className="brand-copy mt-3 max-w-[66ch]">
             {requisition
               ? 'Take the next step toward joining our employee-owned geotechnical engineering and drilling team.'
               : 'Interested in joining Geolabs, Inc. but do not see the right opening? Tell us about your experience and our HR team will consider where you may fit.'}
           </p>
           {requisition && (
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-brand-muted">
+            <div className="brand-support mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {requisition.department && <span className="flex min-w-0 items-center gap-1.5"><Briefcase aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand" />{requisition.department}</span>}
               {requisition.office && <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-brand" />{requisition.office}</span>}
               {requisition.employmentType && <span>{EMP_LABELS[requisition.employmentType] || requisition.employmentType}</span>}
@@ -152,13 +152,13 @@ export default function StartStep({ onNext, requisition }) {
             <button
               type="button"
               onClick={onNext}
-              className="inline-flex min-h-[52px] scroll-mt-24 items-center justify-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-hover motion-safe:transition-colors"
+              className="brand-control brand-control--primary inline-flex min-h-[52px] scroll-mt-24 items-center justify-center gap-2 px-4 py-2.5"
             >
               {requisition ? 'Begin Application' : 'Begin General Application'}
               <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
             {requisition && (
-              <a href="/" className="inline-flex min-h-11 scroll-mt-24 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold text-brand hover:bg-brand-soft">
+              <a href="/" className="brand-control brand-control--outline inline-flex scroll-mt-24 items-center justify-center gap-2 px-3">
                 <ArrowLeft aria-hidden="true" className="h-4 w-4 shrink-0" /> Back to Jobs
               </a>
             )}
@@ -168,7 +168,7 @@ export default function StartStep({ onNext, requisition }) {
         <section className="rounded-lg border border-brand-line bg-brand-soft px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2 text-brand">
             <Clock aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <h3 className="text-sm font-semibold">Before you begin</h3>
+            <h3 className="brand-group-title">Before you begin</h3>
           </div>
           <dl className="mt-2 space-y-1.5 text-sm">
             <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-brand-muted">Estimated time</dt><dd className="font-semibold text-brand">15–20 minutes</dd></div>
@@ -183,8 +183,8 @@ export default function StartStep({ onNext, requisition }) {
           {!requisition && (
             <section className="space-y-3">
               <div>
-                <h3 className="text-lg font-semibold text-brand">Current Openings</h3>
-                <p className="mt-1 text-sm leading-relaxed text-brand-muted">Expand each position to review responsibilities and requirements.</p>
+                <h3 className="brand-section-title">Current Openings</h3>
+                <p className="brand-support mt-1">Expand each position to review responsibilities and requirements.</p>
               </div>
               {loadingJobs ? (
                 <p role="status" className="rounded-lg border border-brand-line px-4 py-3 text-sm text-brand-muted">Loading open positions…</p>
@@ -201,8 +201,8 @@ export default function StartStep({ onNext, requisition }) {
           )}
 
           <section>
-            <h3 className="text-lg font-semibold text-brand">Own a stake in the work you help build.</h3>
-            <p className="mt-2 max-w-[66ch] text-sm leading-relaxed text-brand-muted">
+            <h3 className="brand-section-title">Own a stake in the work you help build.</h3>
+            <p className="brand-copy mt-2 max-w-[66ch]">
               Work alongside experienced engineers and field teams on infrastructure that matters, with the long-term benefits of employee ownership.
             </p>
             <ul className="mt-3 space-y-2">
@@ -217,7 +217,7 @@ export default function StartStep({ onNext, requisition }) {
 
         <aside className="min-w-0 space-y-5 border-t border-brand-line pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
           <section>
-            <h3 className="text-sm font-semibold text-brand">Benefits include</h3>
+            <h3 className="brand-group-title">Benefits include</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-brand-muted">
               {['Employee Stock Ownership Plan', 'Medical, dental, drug and vision', 'Paid time off and holidays', '401(k), life insurance and FSA'].map(item => (
                 <li key={item}>{item}</li>
@@ -226,7 +226,7 @@ export default function StartStep({ onNext, requisition }) {
           </section>
 
           <section className="border-t border-brand-line pt-4">
-            <h3 className="mb-1 text-sm font-semibold text-brand">Applicant information</h3>
+            <h3 className="brand-group-title mb-1">Applicant information</h3>
             <CollapsibleCard title="Equal employment opportunity">
               Geolabs, Inc. provides equal employment opportunities without regard to any status protected by applicable federal, state, and local laws.
             </CollapsibleCard>

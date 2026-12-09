@@ -26,7 +26,7 @@ export default function ReferencesStep({ formData, setFormData, onNext, onBack }
             <div key={i} role="group" aria-labelledby={`${id}-reference-${i}`} className="rounded-lg border border-brand-line bg-white">
               <div className="flex items-center gap-2.5 rounded-t-lg border-b border-brand-line bg-brand-soft px-4 py-3 sm:px-5">
                 <Users aria-hidden="true" className="size-4 shrink-0 text-brand-muted" />
-                <h4 id={`${id}-reference-${i}`} className="text-sm font-semibold text-brand">Reference {i + 1} of 3</h4>
+                <h4 id={`${id}-reference-${i}`} className="brand-group-title">Reference {i + 1} of 3</h4>
               </div>
               <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-4 sm:grid-cols-2 sm:p-5">
                 <FormField
@@ -59,8 +59,8 @@ export default function ReferencesStep({ formData, setFormData, onNext, onBack }
           ))}
         </div>
         <div className="rounded-lg border border-brand-line bg-brand-soft p-4 sm:p-5">
-          <h4 className="mb-2 text-sm font-semibold text-brand">Reference authorization</h4>
-          <p className="max-w-[70ch] text-sm leading-relaxed text-brand">
+          <h4 className="brand-group-title mb-2">Reference authorization</h4>
+          <p className="brand-copy max-w-[70ch] text-brand">
             {REFERENCE_AUTHORIZATION_TEXT}
           </p>
           <div className="mt-3 max-w-[12rem]">

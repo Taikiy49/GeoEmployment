@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { appClient } from '@/api/localClient';
 import { Link } from 'react-router-dom';
 import { Plus, Search, Eye, Pencil, Briefcase, RefreshCw } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { ReqStatusBadge } from './Dashboard';
 
 const STATUS_FILTERS = ['all', 'draft', 'published', 'paused', 'closed'];
+const COLUMN_HEADING = 'brand-meta px-3 py-3 text-left font-semibold sm:px-5';
+const TABLE_CELL = 'px-3 py-3 sm:px-5 sm:py-4';
 
 export default function JobsList() {
   const [reqs, setReqs] = useState([]);
@@ -65,10 +65,10 @@ export default function JobsList() {
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search openings…"
-                className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-3 text-base text-gray-900 placeholder:text-brand-muted sm:text-sm"
+                className="brand-field h-11 w-full pl-10 pr-3"
               />
             </div>
-            <Link to="/admin/jobs/new" className={cn(buttonVariants(), 'h-11 shrink-0 rounded-xl bg-brand px-3 font-bold text-white hover:bg-brand-hover sm:px-4')}>
+            <Link to="/admin/jobs/new" className="brand-control brand-control--primary shrink-0 gap-2 px-3 sm:px-4">
               <Plus aria-hidden="true" className="w-4 h-4" /> New Opening
             </Link>
           </div>
@@ -79,11 +79,7 @@ export default function JobsList() {
                 type="button"
                 aria-pressed={statusFilter === s}
                 onClick={() => setStatusFilter(s)}
-                className={`min-h-11 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
-                  statusFilter === s
-                    ? 'bg-brand/10 text-brand-hover border-brand/30'
-                    : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300 hover:text-gray-900'
-                }`}
+                className="brand-control brand-control--outline px-3 py-2 text-xs capitalize sm:text-sm"
               >
                 {s === 'all' ? 'All' : s.replace('_', ' ')}
               </button>
@@ -104,51 +100,51 @@ export default function JobsList() {
               <div className="w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
                 <Briefcase className="w-7 h-7 text-gray-400" />
               </div>
-              <p className="text-sm text-gray-500">No requisitions found.</p>
-              <Link to="/admin/jobs/new" className="mt-3 inline-block text-xs text-brand-hover hover:text-brand font-medium">Create your first requisition →</Link>
+              <p className="brand-copy">No requisitions found.</p>
+              <Link to="/admin/jobs/new" className="brand-control brand-control--outline mt-3 px-3">Create your first requisition</Link>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="text-left px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Title</th>
-                    <th className="text-left px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest hidden sm:table-cell">Department</th>
-                    <th className="text-left px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest hidden md:table-cell">Type</th>
-                    <th className="text-left px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Status</th>
-                    <th className="text-left px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest hidden lg:table-cell">Deadline</th>
-                    <th className="text-right px-5 py-3.5 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Actions</th>
+                    <th scope="col" className={COLUMN_HEADING}>Title</th>
+                    <th scope="col" className={`${COLUMN_HEADING} hidden sm:table-cell`}>Department</th>
+                    <th scope="col" className={`${COLUMN_HEADING} hidden md:table-cell`}>Type</th>
+                    <th scope="col" className={COLUMN_HEADING}>Status</th>
+                    <th scope="col" className={`${COLUMN_HEADING} hidden lg:table-cell`}>Deadline</th>
+                    <th scope="col" className={`${COLUMN_HEADING} text-right`}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filtered.map(req => (
                     <tr key={req.id} className="hover:bg-gray-50 transition-colors group">
-                      <td className="px-5 py-4">
-                        <Link to={`/admin/jobs/${req.id}`} className="font-semibold text-gray-900 hover:text-brand-hover transition-colors">
+                      <td className={`${TABLE_CELL} w-full [overflow-wrap:anywhere] sm:w-auto`}>
+                        <Link to={`/admin/jobs/${req.id}`} className="brand-label hover:underline">
                           {req.title}
                         </Link>
-                        <div className="text-[10px] text-gray-400 mt-0.5">{req.office || '—'}</div>
+                        <div className="brand-meta mt-0.5">{req.office || '—'}</div>
                       </td>
-                      <td className="px-5 py-4 text-sm text-gray-600 hidden sm:table-cell">{req.department}</td>
-                      <td className="px-5 py-4 text-sm text-gray-600 hidden md:table-cell capitalize">{req.employmentType?.replace('_', ' ') || '—'}</td>
-                      <td className="px-5 py-4"><ReqStatusBadge status={req.status} /></td>
-                      <td className="px-5 py-4 text-gray-500 hidden lg:table-cell text-xs">{req.applicationDeadline || '—'}</td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-1">
+                      <td className={`${TABLE_CELL} brand-support hidden [overflow-wrap:anywhere] sm:table-cell`}>{req.department}</td>
+                      <td className={`${TABLE_CELL} brand-support hidden capitalize md:table-cell`}>{req.employmentType?.replace('_', ' ') || '—'}</td>
+                      <td className={TABLE_CELL}><ReqStatusBadge status={req.status} /></td>
+                      <td className={`${TABLE_CELL} brand-meta hidden tabular-nums lg:table-cell`}>{req.applicationDeadline || '—'}</td>
+                      <td className={TABLE_CELL}>
+                        <div className="grid min-w-[5.75rem] grid-cols-2 items-center justify-end gap-1 sm:flex sm:min-w-0">
                           {req.status === 'draft' && (
-                            <button onClick={() => handleStatusChange(req, 'published')} className="px-2.5 py-1 text-[10px] rounded-lg font-bold bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 transition-colors">Publish</button>
+                            <button type="button" onClick={() => handleStatusChange(req, 'published')} className="brand-control col-span-2 border border-emerald-200 bg-emerald-50 px-2 text-xs text-emerald-800 hover:bg-emerald-100">Publish</button>
                           )}
                           {req.status === 'published' && (
-                            <button onClick={() => handleStatusChange(req, 'paused')} className="px-2.5 py-1 text-[10px] rounded-lg font-bold bg-yellow-50 text-yellow-600 border border-yellow-200 hover:bg-yellow-100 transition-colors">Pause</button>
+                            <button type="button" onClick={() => handleStatusChange(req, 'paused')} className="brand-control col-span-2 border border-yellow-200 bg-yellow-50 px-2 text-xs text-yellow-800 hover:bg-yellow-100">Pause</button>
                           )}
                           {req.status === 'paused' && (
-                            <button onClick={() => handleStatusChange(req, 'published')} className="px-2.5 py-1 text-[10px] rounded-lg font-bold bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 transition-colors">Resume</button>
+                            <button type="button" onClick={() => handleStatusChange(req, 'published')} className="brand-control col-span-2 border border-emerald-200 bg-emerald-50 px-2 text-xs text-emerald-800 hover:bg-emerald-100">Resume</button>
                           )}
-                          <Link to={`/admin/jobs/${req.id}`} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors">
-                            <Eye className="w-3.5 h-3.5" />
+                          <Link to={`/admin/jobs/${req.id}`} aria-label={`View ${req.title}`} className="brand-control min-w-11 px-0 text-brand-muted hover:bg-brand-soft hover:text-brand">
+                            <Eye aria-hidden="true" className="h-4 w-4" />
                           </Link>
-                          <Link to={`/admin/jobs/${req.id}/edit`} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors">
-                            <Pencil className="w-3.5 h-3.5" />
+                          <Link to={`/admin/jobs/${req.id}/edit`} aria-label={`Edit ${req.title}`} className="brand-control min-w-11 px-0 text-brand-muted hover:bg-brand-soft hover:text-brand">
+                            <Pencil aria-hidden="true" className="h-4 w-4" />
                           </Link>
                         </div>
                       </td>

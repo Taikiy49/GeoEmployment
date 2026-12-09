@@ -25,11 +25,11 @@ export default function EmploymentStep({ formData, setFormData, onNext, onBack }
             <div key={i} role="group" aria-labelledby={`${id}-employer-${i}`} className="rounded-lg border border-brand-line bg-white">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-t-lg border-b border-brand-line bg-brand-soft px-4 py-3 sm:px-5">
                 <Briefcase aria-hidden="true" className="size-4 shrink-0 text-brand-muted" />
-                <h4 id={`${id}-employer-${i}`} className="text-sm font-semibold text-brand">
+                <h4 id={`${id}-employer-${i}`} className="brand-group-title">
                   Employer {i + 1} of 3
                 </h4>
                 {i === 0 && (
-                  <span className="ml-auto text-xs text-brand-muted">
+                  <span className="brand-meta ml-auto">
                     Most recent
                   </span>
                 )}

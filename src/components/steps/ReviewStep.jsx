@@ -53,10 +53,10 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
               <div className="flex items-start gap-3">
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-bold text-amber-950">
+                  <h3 className="brand-group-title text-amber-950">
                     {submissionIssues.length} required {submissionIssues.length === 1 ? 'item needs' : 'items need'} your attention
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                  <p className="brand-support mt-1 text-amber-800">
                     Select an item to go to the section where you can complete it.
                   </p>
                 </div>
@@ -195,7 +195,7 @@ function ReviewEdit({ label, onEdit, className = '' }) {
       type="button"
       onClick={onEdit}
       aria-label={`Edit ${label}`}
-      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-brand-muted hover:bg-brand-soft hover:text-brand-hover ${className}`}
+      className={`brand-control inline-flex shrink-0 items-center gap-1 px-2 py-1 text-brand-muted hover:bg-brand-soft hover:text-brand-hover ${className}`}
     >
       <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
     </button>
@@ -206,7 +206,7 @@ function ReviewBlock({ title, children, onEdit = undefined }) {
   return (
     <div className="border-b border-brand-line py-4 last:border-b-0 last:pb-0">
       <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
-        <h4 className="text-base font-semibold text-brand">{title}</h4>
+        <h4 className="brand-group-title">{title}</h4>
         {onEdit && <ReviewEdit label={title} onEdit={onEdit} />}
       </div>
       {children}
@@ -218,8 +218,8 @@ function ReviewRow({ label, value, onEdit = undefined }) {
   return (
     <div className="flex items-center gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-1 py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-baseline sm:gap-4">
-        <span className="text-xs text-brand-muted">{label}</span>
-        <span className="min-w-0 break-words text-sm font-medium text-brand">{value || '—'}</span>
+        <span className="brand-support">{label}</span>
+        <span className="brand-support min-w-0 break-words font-medium text-brand">{value || '—'}</span>
       </div>
       {onEdit && <ReviewEdit label={label} onEdit={onEdit} className="self-start" />}
     </div>
