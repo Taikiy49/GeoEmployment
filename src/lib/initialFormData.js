@@ -1,4 +1,5 @@
 import { localDateValue } from './localDate.js';
+import { emptyEducation } from '../../shared/education.js';
 
 export const INITIAL_FORM_DATA = {
   // Application info
@@ -29,10 +30,7 @@ export const INITIAL_FORM_DATA = {
   ],
 
   // Education (start with 2 entries; applicants can add more)
-  education: [
-    { institution: '', location: '', degree: '', field: '', yearCompleted: '' },
-    { institution: '', location: '', degree: '', field: '', yearCompleted: '' },
-  ],
+  education: [emptyEducation(), emptyEducation()],
   highestEducationLevel: '',
   educationAdditional: '',
 

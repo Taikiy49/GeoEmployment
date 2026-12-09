@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import {
-  LayoutDashboard, Briefcase, Users, Settings,
-  Menu, Shield, ChevronRight, LogOut, X
+  LayoutDashboard, Briefcase, Users,
+  Menu, Shield, ChevronRight, ChevronUp, LogOut, X
 } from 'lucide-react';
 import { appClient } from '@/api/localClient';
 import { BRAND_LOGO_URL } from '@/lib/brand';
@@ -11,8 +12,53 @@ const BASE_NAV = [
   { label: 'Overview', icon: LayoutDashboard, to: '/admin' },
   { label: 'Job Openings', icon: Briefcase, to: '/admin/jobs' },
   { label: 'Applications', icon: Users, to: '/admin/applications' },
-  { label: 'Access & Security', icon: Settings, to: '/admin/settings' },
 ];
+
+function AdminBrand() {
+  return (
+    <div className="flex w-fit items-center gap-2.5" translate="no">
+      <img src={BRAND_LOGO_URL} alt="" width={44} height={44} className="size-9 shrink-0 object-contain lg:size-11" />
+      <span className="whitespace-nowrap text-base font-bold leading-tight text-white">Geolabs, Inc.</span>
+    </div>
+  );
+}
+
+function AccountMenu({ name }) {
+  return (
+    <Dropdown.Root modal={false}>
+      <Dropdown.Trigger
+        aria-label={name}
+        className="group flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-white/10 focus-visible:ring-inset focus-visible:ring-brand-accent focus-visible:ring-offset-0 data-[state=open]:bg-white/10"
+      >
+        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand-accent/20 bg-brand-accent/10 text-[10px] font-bold text-brand-accent">
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[11px] font-semibold text-white">{name}</span>
+          <span className="block text-[10px] text-slate-400">HR Admin</span>
+        </span>
+        <ChevronUp aria-hidden="true" className="size-3.5 shrink-0 text-slate-300 group-data-[state=open]:rotate-180" />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          side="top"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 w-[var(--radix-dropdown-menu-trigger-width)] max-w-[var(--radix-dropdown-menu-content-available-width)] rounded-lg border border-brand-line bg-white p-1.5 shadow-lg"
+        >
+          <Dropdown.Item
+            onSelect={() => appClient.auth.logout()}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-red-700 outline-none data-[highlighted]:bg-red-50 data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-brand-focus"
+          >
+            <LogOut aria-hidden="true" className="size-4 shrink-0" />
+            Sign Out
+          </Dropdown.Item>
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
 
 export default function AdminLayout({ children }) {
   const location = useLocation();
@@ -49,15 +95,8 @@ export default function AdminLayout({ children }) {
 
   const Sidebar = () => (
     <div className="flex flex-col h-full bg-brand border-r border-white/10 font-sans">
-      {/* Logo */}
-      <div className="px-5 py-5 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <img src={BRAND_LOGO_URL} alt="Geolabs, Inc." className="w-11 h-11 object-contain" />
-          <div>
-            <div className="text-base font-extrabold leading-tight text-white">HR Admin Portal</div>
-            <div className="mt-1 text-[10px] font-medium text-slate-400">Geolabs, Inc.</div>
-          </div>
-        </div>
+      <div className="flex justify-center border-b border-white/10 px-4 py-5">
+        <AdminBrand />
       </div>
 
       {/* Nav */}
@@ -68,15 +107,7 @@ export default function AdminLayout({ children }) {
       {/* User + Actions */}
       {currentUser && (
         <div className="px-3 pb-3 border-t border-white/10 pt-3 space-y-1">
-          <div className="flex items-center gap-2.5 px-3 py-2 mb-1">
-            <div className="w-7 h-7 rounded-full bg-brand-accent/10 border border-brand-accent/20 flex items-center justify-center">
-              <span className="text-[10px] font-bold text-brand-accent">{(currentUser.full_name || currentUser.email)[0].toUpperCase()}</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-semibold text-white truncate">{currentUser.full_name || currentUser.email}</div>
-              <div className="text-[10px] text-slate-400">HR Admin</div>
-            </div>
-          </div>
+          <AccountMenu name={currentUser.full_name || currentUser.email || 'HR account'} />
           <a
             href="/"
             target="_blank"
@@ -87,13 +118,6 @@ export default function AdminLayout({ children }) {
             Applicant Portal
             <ChevronRight className="w-3 h-3 ml-auto" />
           </a>
-          <button
-            onClick={() => appClient.auth.logout()}
-            className="flex items-center gap-2 text-[11px] text-slate-400 hover:text-red-300 transition-colors px-3 py-1.5 rounded-lg hover:bg-red-500/10 w-full text-left"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
         </div>
       )}
     </div>
@@ -126,17 +150,16 @@ export default function AdminLayout({ children }) {
       {/* Main content */}
       <div className="min-w-0 flex-1 lg:ml-56 flex flex-col min-h-screen">
         {/* Mobile topbar */}
-        <div className="lg:hidden flex items-center gap-3 px-4 py-3 bg-brand border-b border-brand/40">
-          <button aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-200">
-            <Menu className="w-5 h-5" />
+        <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b border-brand/40 bg-brand px-3 py-2 lg:hidden">
+          <button type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className="flex size-11 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-accent">
+            <Menu aria-hidden="true" className="size-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <img src={BRAND_LOGO_URL} alt="Geolabs, Inc." className="w-9 h-9 object-contain" />
-            <span className="text-sm font-bold text-white">Geolabs, Inc. HR</span>
+          <div className="flex justify-center">
+            <AdminBrand />
           </div>
         </div>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-7xl w-full mx-auto font-sans">
+        <main className="w-full min-w-0 flex-1 px-3 py-6 font-sans lg:px-4">
           {children}
         </main>
       </div>

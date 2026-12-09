@@ -20,7 +20,11 @@ const application = {
     applicationDate: '2026-08-10', positionAppliedFor: 'Engineering Technician or Trainee (Field)',
     highestEducationLevel: 'bachelor',
     employment: [{ company: 'Example Company', position: 'Technician', dateFrom: '2025-01', duties: 'Tested equipment and documented results.' }],
-    education: [{ institution: 'Example University', degree: 'B.S.', field: 'Engineering', yearCompleted: '2025' }],
+    education: [
+      { institution: 'Example University', degree: 'B.S.', field: 'Engineering', yearCompleted: '1994' },
+      { institution: 'Example High School', location: 'Honolulu, HI', degree: 'High School Diploma', yearCompleted: '1988' },
+      { yearCompleted: '1977' },
+    ],
     references: [{ name: 'Example Reference', title: 'Project Manager', company: 'Example Company', phone: '(808) 555-0100' }],
     affiliations: 'Synthetic Professional Association', professionalOrgs: '',
     certificationAgreed: true, certificationSignature: 'Package Test', certificationDate: '2026-08-10',
@@ -49,7 +53,10 @@ assert.match(mainText, /9\. employment certification/i);
 assert.doesNotMatch(mainText, /eeo voluntary self-identification|voluntary self-identification of disability|protected veteran \(vevraa\)|alcohol & drug testing program|application record/i);
 assert.doesNotMatch(mainText, /application contents|open this document in microsoft word|draft record/i);
 assert.doesNotMatch(mainText, /application source|resume storage reference|resume processing timestamp|signature method|record status|application record/i);
-assert.doesNotMatch(mainText, /education 2|education 3/i, 'Blank education entries must not print.');
+assert.match(mainText, /institution name\s+example university[\s\S]*?degree \/ diploma\s+b\.s\./i);
+assert.match(mainText, /institution name\s+example high school[\s\S]*?degree \/ diploma\s+high school diploma/i);
+assert.doesNotMatch(mainText, /years? completed|\b(?:1994|1988|1977)\b/i, 'Legacy education dates must not print.');
+assert.doesNotMatch(mainText, /education [34]/i, 'An entry with only obsolete fields must not print.');
 assert.match(mainText, /highest level of education completed\s+bachelor['’]s degree/i, 'Print the same readable education label applicants see on the form.');
 assert.match(mainText, /certain family court matters will not be considered/i);
 assert.match(mainText, /any specimen obtained by the physician/i);
@@ -131,7 +138,7 @@ const longApplication = {
       duties: longDutyBullets.join('\n'),
       reasonForLeaving: 'Completed the documented project assignment',
     }],
-    education: [...application.applicationData.education, { institution: '', degree: '', field: '', yearCompleted: '' }],
+    education: [...application.applicationData.education, { institution: '', degree: '', field: '' }],
     professionalOrgs: application.applicationData.affiliations,
   },
 };
@@ -142,7 +149,7 @@ assert.match(longText, /date employed to\s+2026-10/i, 'An entered end date must 
 assert.doesNotMatch(longText, /professional organizations/i, 'Identical affiliation and legacy organization responses should not print twice.');
 for (const bullet of longDutyBullets) assert.ok(longText.includes(bullet.toLowerCase()), `Lost duties bullet: ${bullet}`);
 assert.match(longText, /completed the documented project assignment/);
-assert.doesNotMatch(longText, /education 2/);
+assert.doesNotMatch(longText, /education [34]/);
 assert.match(longText, /applicant's signature[\s\S]*package test/);
 
 if (process.env.PDF_TEST_OUTPUT_DIR) {

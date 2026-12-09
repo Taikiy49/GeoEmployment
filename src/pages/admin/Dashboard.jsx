@@ -4,15 +4,10 @@ import { Link } from 'react-router-dom';
 import { Briefcase, Users, TrendingUp, ChevronRight, ClipboardCheck, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { APPLICATION_STAGES, APPLICATION_STAGE_LABELS, displayApplicationStage } from '../../../shared/application-stages.js';
 
-const STAGE_ORDER = ['applied', 'under_review', 'phone_screen', 'interview', 'offer', 'hired'];
-const STAGE_LABELS = {
-  applied: 'Applied', under_review: 'Under Review', phone_screen: 'Phone Screen',
-  interview: 'Interview', offer: 'Offer', hired: 'Hired', rejected: 'Rejected', withdrawn: 'Withdrawn'
-};
 const STAGE_COLORS = {
-  applied: '#3b82f6', under_review: '#8b5cf6', phone_screen: '#f59e0b',
-  interview: '#f97316', offer: '#10b981', hired: '#22c55e',
+  applied: '#3b82f6', hired: '#22c55e', rejected: '#ef4444',
 };
 
 export default function Dashboard() {
@@ -23,7 +18,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     Promise.all([
-      appClient.entities.Application.filter({ status: 'active', isDraft: false }),
+      appClient.entities.Application.filter({ status: 'active', isDraft: false }, '-created_date', 500),
       appClient.entities.JobRequisition.list('-created_date', 100),
     ]).then(([a, r]) => {
       setApps(a);
@@ -32,13 +27,11 @@ export default function Dashboard() {
     }).catch(() => { setError('The hiring overview could not be loaded.'); setLoading(false); });
   }, []);
 
-  const stageCounts = STAGE_ORDER.reduce((acc, s) => {
-    acc[s] = apps.filter(a => a.stage === s).length;
-    return acc;
-  }, {});
+  const stageCounts = Object.fromEntries(APPLICATION_STAGES.map(stage => [stage, 0]));
+  for (const app of apps) stageCounts[displayApplicationStage(app.stage)] += 1;
 
   const activeReqs = reqs.filter(r => r.status === 'published').length;
-  const awaitingReview = apps.filter(a => a.stage === 'applied').length;
+  const awaitingReview = stageCounts.applied;
   const thisWeek = apps.filter(a => {
     const d = new Date(a.submittedAt || a.created_date);
     const age = Date.now() - d.getTime();
@@ -60,19 +53,8 @@ export default function Dashboard() {
 
   return (
     <AdminLayout>
+      <h1 className="sr-only">Hiring Overview</h1>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-              <span className="text-[11px] font-bold text-brand-hover tracking-widest uppercase">HR workspace</span>
-            </div>
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight">Hiring Overview</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Geolabs, Inc. — Applicant Tracking System</p>
-          </div>
-        </div>
-
         {/* KPI cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
@@ -115,9 +97,9 @@ export default function Dashboard() {
             <h2 className="text-sm font-bold text-gray-900">Hiring Pipeline</h2>
             <span className="ml-auto text-[11px] text-gray-500">{apps.length} total candidates</span>
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
-            {STAGE_ORDER.map((stage, i) => {
-              const count = stageCounts[stage] || 0;
+          <div className="grid grid-cols-3 gap-4">
+            {APPLICATION_STAGES.map((stage, i) => {
+              const count = stageCounts[stage];
               const pct = apps.length ? (count / apps.length) * 100 : 0;
               return (
                 <motion.div
@@ -128,7 +110,7 @@ export default function Dashboard() {
                   className="text-center"
                 >
                   <div className="text-2xl font-black text-gray-900 mb-0.5">{count}</div>
-                  <div className="text-[10px] text-gray-500 mb-2 font-medium">{STAGE_LABELS[stage]}</div>
+                  <div className="text-xs text-gray-600 mb-2 font-medium">{APPLICATION_STAGE_LABELS[stage]}</div>
                   <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
@@ -233,22 +215,14 @@ export default function Dashboard() {
 
 export function StageBadge({ stage }) {
   const map = {
-    applied: 'bg-blue-50 text-blue-600 border-blue-200',
-    under_review: 'bg-purple-50 text-purple-600 border-purple-200',
-    phone_screen: 'bg-amber-50 text-amber-600 border-amber-200',
-    interview: 'bg-orange-50 text-orange-600 border-orange-200',
-    offer: 'bg-emerald-50 text-emerald-600 border-emerald-200',
-    hired: 'bg-green-50 text-green-600 border-green-200',
-    rejected: 'bg-red-50 text-red-600 border-red-200',
-    withdrawn: 'bg-gray-100 text-gray-500 border-gray-200',
+    applied: 'bg-blue-50 text-blue-700 border-blue-200',
+    hired: 'bg-green-50 text-green-700 border-green-200',
+    rejected: 'bg-red-50 text-red-700 border-red-200',
   };
-  const labels = {
-    applied: 'Applied', under_review: 'Under Review', phone_screen: 'Phone Screen',
-    interview: 'Interview', offer: 'Offer', hired: 'Hired', rejected: 'Rejected', withdrawn: 'Withdrawn'
-  };
+  const currentStage = displayApplicationStage(stage);
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${map[stage] || 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-      {labels[stage] || stage}
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${map[currentStage]}`}>
+      {APPLICATION_STAGE_LABELS[currentStage]}
     </span>
   );
 }

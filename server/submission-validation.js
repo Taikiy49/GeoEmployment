@@ -2,10 +2,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { MAX_RESUME_BYTES, RESUME_SIZE_ERROR } from '../src/lib/resumeLimits.js';
 import { APPLICATION_DOCUMENTS } from '../shared/application-documents.js';
 import { REQUIRED_APPLICATION_FIELDS, isValidApplicationDate } from '../shared/application-validation.js';
+import { educationEntriesWithoutDates, hasEducationDetails } from '../shared/education.js';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const canonicalJson = value => JSON.stringify(value, (_key, item) => isObject(item)
   ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+const fingerprint = ({
+  id, requisitionId, requisitionTitle, firstName, lastName, email, phone, positionAppliedFor,
+  preferredLocation, applicationData, eeoData, resumeAttachment,
+}) => createHash('sha256').update(canonicalJson({
+  id, requisitionId, requisitionTitle, firstName, lastName, email, phone, positionAppliedFor,
+  preferredLocation, applicationData, eeoData, resumeAttachment,
+})).digest('hex');
 const SELF_ID_FIELDS = { eeoGender: 'gender', eeoRace: 'race', veteranStatus: 'veteranStatus' };
 const LEGACY_SELF_ID_VALUES = {
   eeoGender: ['noAnswer', 'I do not wish to disclose.'],
@@ -70,6 +78,7 @@ export function normalizeSubmission(body) {
       throw new Error(`Invalid ${field} entries.`);
     }
   }
+  if (Array.isArray(data.education)) data.education = educationEntriesWithoutDates(data.education);
   if (body.id !== undefined && (typeof body.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(body.id))) {
     throw new Error('Invalid application reference.');
   }
@@ -95,11 +104,27 @@ export function normalizeSubmission(body) {
     eeoData: Object.fromEntries(['gender', 'race', 'veteranStatus'].map(key => [key, typeof body.eeoData?.[key] === 'string' ? body.eeoData[key] : ''])),
     ...(resume ? { resumeAttachment: { filename: resume.filename, content: resume.content, type: typeof resume.type === 'string' ? resume.type : 'application/octet-stream' } } : {}),
   };
-  const submissionFingerprint = createHash('sha256').update(canonicalJson(application)).digest('hex');
+  const submissionFingerprint = fingerprint(application);
   return {
     ...application, submissionFingerprint, submittedAt: now,
     isDraft: false, stage: 'applied', status: 'active', source: 'applicant_portal',
     stageHistory: [{ stage: 'applied', changedAt: now, changedBy: 'applicant', note: 'Application submitted' }],
     auditTrail: [{ action: 'Application submitted', performedBy: application.email, performedAt: now, details: 'Initial submission via applicant portal' }],
   };
+}
+
+export function matchesSubmissionFingerprint(existing, submission) {
+  if (existing.submissionFingerprint === submission.submissionFingerprint) return true;
+  const legacyEducation = existing.applicationData?.education;
+  if (!Array.isArray(legacyEducation) || !legacyEducation.some(row => Object.hasOwn(row || {}, 'yearCompleted'))) return false;
+
+  // Allow a retry of an older signed record when removing education years (or
+  // now-empty rows) was the only change. Other inputs, including the résumé
+  // attachment, must still match the original signed fingerprint.
+  const substantiveEducation = rows => canonicalJson(educationEntriesWithoutDates(rows).filter(hasEducationDetails));
+  if (substantiveEducation(legacyEducation) !== substantiveEducation(submission.applicationData.education)) return false;
+  return existing.submissionFingerprint === fingerprint({
+    ...submission,
+    applicationData: { ...submission.applicationData, education: legacyEducation },
+  });
 }

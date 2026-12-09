@@ -1,19 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { appClient } from '@/api/localClient';
 import { useParams, Link } from 'react-router-dom';
-import { ChevronLeft, FileText, Lock, MessageSquare, Clock, ExternalLink, Send, Shield, AlertTriangle, Download } from 'lucide-react';
+import { ArrowRight, ChevronLeft, FileText, Lock, MessageSquare, Clock, ExternalLink, Send, Shield, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
+import * as Dialog from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '../../components/admin/AdminLayout';
 import DeliveryStatus from '../../components/admin/DeliveryStatus';
 import { StageBadge } from './Dashboard';
 import { normalizeCanPerformDuties } from '../../../shared/application-documents.js';
+import { hasEducationDetails } from '../../../shared/education.js';
+import { APPLICATION_STAGES, APPLICATION_STAGE_LABELS, displayApplicationStage, REJECTION_REASON_LIMIT } from '../../../shared/application-stages.js';
 
-const STAGES = ['applied', 'under_review', 'phone_screen', 'interview', 'offer', 'hired', 'rejected', 'withdrawn'];
-const STAGE_LABELS = {
-  applied: 'Applied', under_review: 'Under Review', phone_screen: 'Phone Screen',
-  interview: 'Interview', offer: 'Offer', hired: 'Hired', rejected: 'Rejected', withdrawn: 'Withdrawn'
+const HISTORY_STAGE_LABELS = {
+  ...APPLICATION_STAGE_LABELS,
+  under_review: 'Under Review', phone_screen: 'Phone Screen',
+  interview: 'Interview', offer: 'Offer', withdrawn: 'Withdrawn',
 };
 
 const veteranStatusLabel = value => ({
@@ -32,8 +35,12 @@ export default function ApplicationDetail() {
   const [showEEO, setShowEEO] = useState(false);
   const [user, setUser] = useState(null);
   const [confirmStage, setConfirmStage] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [stageError, setStageError] = useState('');
   const [actionError, setActionError] = useState('');
   const [updatingStage, setUpdatingStage] = useState(false);
+  const stageTrigger = useRef(null);
+  const cancelStageButton = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -58,33 +65,36 @@ export default function ApplicationDetail() {
     return () => { active = false; };
   }, [id]);
 
-  const handleStageChangeConfirmed = async () => {
-    if (!confirmStage) return;
-    const newStage = confirmStage;
+  const closeStageDialog = () => {
     setConfirmStage(null);
+    setRejectionReason('');
+    setStageError('');
+  };
+
+  const handleStageChangeConfirmed = async (event) => {
+    event.preventDefault();
+    if (!confirmStage || updatingStage) return;
     setUpdatingStage(true);
-    setActionError('');
-    const now = new Date().toISOString();
-    const stageHistory = [...(app.stageHistory || []), {
-      stage: newStage, changedAt: now, changedBy: user?.email || 'admin',
-      note: `Stage moved to ${STAGE_LABELS[newStage]}`
-    }];
-    const auditTrail = [...(app.auditTrail || []), {
-      action: `Stage changed to ${newStage}`, performedBy: user?.email || 'admin',
-      performedAt: now, details: `From: ${app.stage} → To: ${newStage}`
-    }];
+    setStageError('');
     try {
-      const updated = await appClient.entities.Application.update(id, { stage: newStage, stageHistory, auditTrail });
+      const reason = rejectionReason.trim();
+      const updated = await appClient.entities.Application.update(id, {
+        stage: confirmStage,
+        ...(confirmStage === 'rejected' && reason ? { rejectionReason: reason } : {}),
+      });
+      if (!updated) throw new Error('Application not found');
       setApp(updated);
+      closeStageDialog();
     } catch {
-      setActionError('The candidate stage could not be updated. Please try again.');
+      setStageError('The status could not be saved. Please try again.');
     } finally {
       setUpdatingStage(false);
     }
   };
 
-  const handleStageChange = (newStage) => {
-    if (newStage === app.stage) return;
+  const handleStageChange = (event, newStage) => {
+    if (newStage === displayApplicationStage(app.stage)) return;
+    stageTrigger.current = event.currentTarget;
     setConfirmStage(newStage);
   };
 
@@ -118,9 +128,12 @@ export default function ApplicationDetail() {
   };
 
   const formData = app?.applicationData || {};
+  const education = (Array.isArray(formData.education) ? formData.education : []).filter(hasEducationDetails);
 
   if (loading) return <AdminLayout><div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-4 border-bronze/30 border-t-bronze rounded-full animate-spin" /></div></AdminLayout>;
   if (!app) return <AdminLayout><p role="status" className="text-center py-16 text-brand-muted">{actionError || 'Application not found.'}</p></AdminLayout>;
+
+  const currentStage = displayApplicationStage(app.stage);
 
   return (
     <AdminLayout>
@@ -155,27 +168,25 @@ export default function ApplicationDetail() {
           transition={{ duration: 0.4, delay: 0.1 }}
           className="bg-white rounded-xl border border-brand-line shadow-sm p-5"
         >
-          <h2 className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-3">Move Candidate</h2>
-          <div className="flex flex-wrap gap-1.5">
-            {STAGES.map((stage, i) => (
-              <motion.button
+          <h2 id="candidate-status-heading" className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-3">Move Candidate</h2>
+          <div role="group" aria-labelledby="candidate-status-heading" className="flex flex-wrap gap-2">
+            {APPLICATION_STAGES.map((stage) => (
+              <button
                 key={stage}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.05 }}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => handleStageChange(stage)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors ${
-                  app.stage === stage
-                    ? 'bg-bronze text-white border-bronze'
-                    : ['rejected', 'withdrawn'].includes(stage)
-                      ? 'bg-white text-red-500 border-red-200 hover:bg-red-50'
-                      : 'bg-white text-brand border-brand-line hover:border-bronze hover:text-bronze'
+                type="button"
+                aria-pressed={currentStage === stage}
+                aria-haspopup={currentStage === stage ? undefined : 'dialog'}
+                onClick={(event) => handleStageChange(event, stage)}
+                className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 motion-reduce:transition-none ${
+                  currentStage === stage
+                    ? 'bg-navy text-white border-navy cursor-default'
+                    : stage === 'rejected'
+                      ? 'bg-white text-red-700 border-red-200 hover:bg-red-50'
+                      : 'bg-white text-navy border-brand-line hover:bg-brand-soft'
                 }`}
               >
-                {STAGE_LABELS[stage]}
-              </motion.button>
+                {APPLICATION_STAGE_LABELS[stage]}
+              </button>
             ))}
           </div>
         </motion.div>
@@ -233,17 +244,20 @@ export default function ApplicationDetail() {
             )}
 
             {/* Education */}
-            {(formData.highestEducationLevel || formData.education?.some(e => e.institution)) && (
+            {(formData.highestEducationLevel || education.length > 0) && (
               <DataSection title="Education">
                 <div className="space-y-3">
                   <DataRow label="Highest Education Level" value={formData.highestEducationLevel || '—'} />
-                  {(formData.education || []).filter(e => e.institution).map((e, i) => (
-                    <div key={i} className="border-l-2 border-bronze-soft pl-4">
-                      <div className="font-medium text-sm text-navy">{e.degree} {e.field && `— ${e.field}`}</div>
-                      <div className="text-xs text-brand">{e.institution}</div>
-                      {e.yearCompleted && <div className="text-[10px] text-brand-muted">{e.yearCompleted}</div>}
-                    </div>
-                  ))}
+                  {education.map((entry, i) => {
+                    const credential = [entry.degree, entry.field].filter(Boolean).join(' — ');
+                    const school = [entry.institution, entry.location].filter(Boolean).join(' · ');
+                    return (
+                      <div key={i} className="border-l-2 border-bronze-soft pl-4">
+                        {credential && <div className="font-medium text-sm text-navy">{credential}</div>}
+                        {school && <div className="text-xs text-brand">{school}</div>}
+                      </div>
+                    );
+                  })}
                 </div>
               </DataSection>
             )}
@@ -433,9 +447,15 @@ export default function ApplicationDetail() {
                   {[...(app.stageHistory || [])].reverse().map((h, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-bronze mt-1.5 flex-shrink-0" />
-                      <div>
-                        <div className="text-[11px] font-medium text-brand">{STAGE_LABELS[h.stage] || h.stage}</div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-brand">{HISTORY_STAGE_LABELS[h.stage] || h.stage}</div>
                         <div className="text-[10px] text-brand-muted">{new Date(h.changedAt).toLocaleDateString()} · {h.changedBy}</div>
+                        {h.stage === 'rejected' && h.rejectionReason && (
+                          <div className="mt-2 rounded-md bg-brand-soft px-2.5 py-2 text-xs">
+                            <p className="font-medium text-navy">Rejection reason</p>
+                            <p className="mt-0.5 whitespace-pre-wrap break-words text-brand">{h.rejectionReason}</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -460,46 +480,63 @@ export default function ApplicationDetail() {
         </div>
       </div>
 
-      {/* Stage Change Confirm Modal */}
-      {confirmStage && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle className="w-5 h-5 text-amber-500" />
+      <Dialog.Root open={Boolean(confirmStage)} onOpenChange={(open) => { if (!open && !updatingStage) closeStageDialog(); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-navy/55" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-brand-line bg-white p-5 shadow-xl sm:p-6"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              cancelStageButton.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              stageTrigger.current?.focus({ preventScroll: true });
+            }}
+            onPointerDownOutside={(event) => event.preventDefault()}
+          >
+            <Dialog.Title className="text-lg font-semibold text-navy">Move Candidate?</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm leading-relaxed text-brand-muted">
+              This updates the status in the HR portal. No email is sent.
+            </Dialog.Description>
+            <form className="mt-4 space-y-4" onSubmit={handleStageChangeConfirmed} aria-busy={updatingStage}>
+              <div className="flex items-center gap-2.5 rounded-lg bg-brand-soft px-3 py-2.5 text-sm">
+                <span className="text-brand-muted">{APPLICATION_STAGE_LABELS[currentStage]}</span>
+                <ArrowRight aria-hidden="true" className="h-4 w-4 text-brand-muted" />
+                <span className="sr-only">to</span>
+                <span className="font-semibold text-navy">{APPLICATION_STAGE_LABELS[confirmStage]}</span>
               </div>
-              <div>
-                <h3 className="text-sm font-semibold text-navy">Move Candidate?</h3>
-                <p className="text-xs text-brand-muted mt-0.5">This will update their stage and record the change in the audit history.</p>
+              {confirmStage === 'rejected' && (
+                <div>
+                  <label htmlFor="rejection-reason" className="text-sm font-medium text-navy">
+                    Rejection reason <span className="font-normal text-brand-muted">(optional)</span>
+                  </label>
+                  <p id="rejection-reason-help" className="mt-1 text-xs leading-relaxed text-brand-muted">Visible only to authorized HR staff in this portal.</p>
+                  <Textarea
+                    id="rejection-reason"
+                    aria-describedby="rejection-reason-help"
+                    value={rejectionReason}
+                    onChange={(event) => setRejectionReason(event.target.value)}
+                    maxLength={REJECTION_REASON_LIMIT}
+                    readOnly={updatingStage}
+                    rows={4}
+                    className="mt-2 min-h-24 resize-y text-base sm:text-sm"
+                  />
+                </div>
+              )}
+              {stageError && <p role="alert" className="text-sm font-medium text-red-700">{stageError}</p>}
+              <div className="flex flex-wrap justify-end gap-2 border-t border-brand-line pt-4">
+                <Button ref={cancelStageButton} type="button" variant="outline" className="min-h-11" onClick={closeStageDialog} disabled={updatingStage}>
+                  Cancel
+                </Button>
+                <Button type="submit" className={`min-h-11 text-white ${confirmStage === 'rejected' ? 'bg-red-700 hover:bg-red-800' : 'bg-navy hover:bg-navy/90'}`} disabled={updatingStage}>
+                  {updatingStage ? 'Saving…' : `Yes, move to ${APPLICATION_STAGE_LABELS[confirmStage]}`}
+                </Button>
               </div>
-            </div>
-            <div className="bg-brand-soft rounded-lg p-3 mb-5 flex items-center gap-3 text-sm">
-              <span className="text-brand-muted text-xs">{STAGE_LABELS[app.stage]}</span>
-              <span className="text-brand-muted">→</span>
-              <span className="font-semibold text-navy text-xs">{STAGE_LABELS[confirmStage]}</span>
-            </div>
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setConfirmStage(null)}
-                className="px-4 py-2 rounded-lg text-xs font-medium border border-brand-line text-brand hover:bg-brand-soft transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleStageChangeConfirmed}
-                disabled={updatingStage}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold text-white transition-colors ${
-                  ['rejected', 'withdrawn'].includes(confirmStage)
-                    ? 'bg-red-500 hover:bg-red-600'
-                    : 'bg-bronze hover:bg-bronze-dark'
-                }`}
-              >
-                Yes, move to {STAGE_LABELS[confirmStage]}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </AdminLayout>
   );
 }

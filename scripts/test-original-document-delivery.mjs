@@ -12,6 +12,11 @@ const { normalizeSubmission } = await import('../server/submission-validation.js
 const { buildHrEmail, createSubmissionHandler, sendEmail, MAX_GRAPH_MESSAGE_BYTES } = await import('../api/submit-application.js');
 const { extractPageTexts } = await import('../api/split-compliance-pdfs.js');
 const { MAX_RESUME_BYTES } = await import('../src/lib/resumeLimits.js');
+const education = [
+  { institution: 'Synthetic High School', degree: 'High School Diploma', yearCompleted: '1988' },
+  { institution: 'Synthetic University', degree: 'B.S.', field: 'Engineering', yearCompleted: '1994' },
+  { yearCompleted: '1977' },
+];
 const data = {
   applicationDate: '2026-11-22',
   firstName: 'TEST', lastName: 'Pipeline', email: 'pipeline@example.invalid',
@@ -22,7 +27,7 @@ const data = {
   drugTestAgreed: true, drugTestSignature: 'TEST Pipeline', drugTestDate: '2026-11-22',
   eeoName: 'TEST Pipeline', eeoDate: '2026-11-22', vetSignature: 'TEST Pipeline', vetDate: '2026-11-22',
   canPerformDuties: 'No', affiliations: 'Synthetic Engineering Society',
-  employment: [], education: [], references: [],
+  employment: [], education, references: [],
 };
 const application = normalizeSubmission({
   id: 'TEST-ORIGINAL-DOCUMENT-DELIVERY', applicationData: data,
@@ -31,6 +36,13 @@ const application = normalizeSubmission({
 });
 const affiliationRow = html => html.match(/Professional affiliations \/ memberships<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/)?.[1];
 const dutiesRow = html => html.match(/Can perform essential duties<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/)?.[1];
+const assertEducationEmail = html => {
+  assert.match(html, /High School Diploma<\/div>\s*<div[^>]*>Synthetic High School<\/div>/);
+  assert.match(html, /B\.S\. · Engineering<\/div>\s*<div[^>]*>Synthetic University<\/div>/);
+  assert.doesNotMatch(html, /years? completed|\b(?:1988|1994|1977)\b/i);
+  assert.doesNotMatch(html, /Not provided<\/div>\s*<div[^>]*>Not provided<\/div>/, 'Do not create an education card from a legacy year alone.');
+};
+assertEducationEmail(buildHrEmail({ ...application, applicationData: data }));
 for (const [value, expected] of [['Yes', 'Yes'], ['No', 'No'], ['', 'Not provided'], [true, 'Yes'], [false, 'Not provided']]) {
   const variant = normalizeSubmission({ ...application, applicationData: { ...data, canPerformDuties: value } });
   assert.equal(variant.applicationData.canPerformDuties, value, 'Validation must preserve explicit and legacy response values.');
@@ -56,6 +68,7 @@ const handler = createSubmissionHandler({ deliver: async message => {
     assert.deepEqual(message.to, ['employment@geolabs.net', 'tyamashita@geolabs.net']);
     assert.equal(affiliationRow(message.html), data.affiliations, 'The actual HR delivery must include the applicant affiliation response.');
     assert.equal(dutiesRow(message.html), data.canPerformDuties, 'HR delivery must not confuse explicit No with no response.');
+    assertEducationEmail(message.html);
     for (const file of saved) assert.equal(message.attachments.find(item => item.filename === file.filename).content, file.content);
     assert.equal(message.attachments.length, 7, 'HR package includes logo, five PDFs and supplied resume.');
   } else {
@@ -94,7 +107,12 @@ try {
     if (['complete-application', 'application-agreements'].includes(file.key)) {
       assert.ok(text.includes(data.affiliations.toLowerCase()), `${file.key} must include the same affiliation response as the HR email.`);
     }
-    if (file.key === 'complete-application') assert.match(text, /reasonable accommodation\? answer: no\b/);
+    if (file.key === 'complete-application') {
+      assert.match(text, /reasonable accommodation\? answer: no\b/);
+      assert.match(text, /synthetic high school[\s\S]*?high school diploma/);
+      assert.match(text, /synthetic university[\s\S]*?b\.s\./);
+      assert.doesNotMatch(text, /years? completed|\b(?:1988|1994|1977)\b/i);
+    }
     pages[file.key] = (await PDFDocument.load(bytes)).getPageCount();
     if (process.env.PDF_TEST_OUTPUT_DIR) await writeFile(join(process.env.PDF_TEST_OUTPUT_DIR, file.filename), bytes);
   }

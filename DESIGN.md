@@ -18,7 +18,7 @@ typography:
 rounded:
   DEFAULT: "2px"
 spacing:
-  page-max: "1360px"
+  page-max: "clamp(90rem, 88vw, 132rem)"
   section: "24px"
 ---
 # Geolabs Careers Design System
@@ -45,9 +45,9 @@ Body: 17px desktop / 16px mobile, line-height 1.7. Form inputs: 16px, with 14px 
 
 ## Layout
 
-Keep the established application layout and natural document scrolling. Marketing container: 1360px with clamp(24px, 4.5vw, 72px) gutters; section spacing clamp(64px, 7vw, 104px), 60px on phones. Application keeps its readable 1152px inner maximum, with 32–40px internal panel padding on larger screens and 20px on phones. Do not copy marketing-sized whitespace into every form row.
+Keep the established application layout and natural document scrolling. The careers landing page, application, and footer share a fluid container with 12–28px minimum side gutters and a width limit that grows with wide screens. The HR workspace uses the full area beside the sidebar with 16px side padding, or 12px when the sidebar becomes a drawer. Section spacing stays clamp(64px, 7vw, 104px), 60px on phones. Application panels retain 32–40px internal padding on larger screens and 20px on phones. Keep long text, dialogs, and confirmation cards at their own readable widths.
 
-Header matches the official GeoWeb masthead: flush-left anniversary artwork, no centered content gutter or bottom border, and a yellow logo panel overhanging the bar. Above 1150px, the bar is 78px and the panel is 260×90px (10px 18px padding); at 641–1150px the panel narrows to 235px. At 640px and below, the bar is 72px and the panel is 216×82px (10px 14px padding); at 360px and below the panel narrows to 198px. Reuse the official 906×300 artwork at public/geolabs-50th-anniversary.png. The 48px unboxed menu button appears at 1150px and below. Only the masthead is full bleed; application/content containers keep their existing gutters. No sticky form footer, new sidebar, or extra animation sequence.
+Header matches the official GeoWeb masthead: flush-left anniversary artwork, no centered content gutter or bottom border, and a yellow logo panel overhanging the bar. Above 1150px, the bar is 78px and the panel is 260×90px (10px 18px padding); at 641–1150px the panel narrows to 235px. At 640px and below, the bar is 72px and the panel is 216×82px (10px 14px padding); at 360px and below the panel narrows to 198px. Reuse the official 906×300 artwork at public/geolabs-50th-anniversary.png. The 48px unboxed menu button appears at 1150px and below. The masthead remains full bleed; the content retains responsive side gutters. No sticky form footer, new sidebar, or extra animation sequence.
 
 ## Elevation & Depth
 

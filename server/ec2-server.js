@@ -13,14 +13,16 @@ import {
   getApplication,
   getResumePath,
   listApplications,
+  moveApplicationStage,
   saveApplicationDocuments,
   updateApplication,
   upsertSubmittedApplication,
 } from './application-store.js';
 import { createJob, deleteJob, getJob, listJobs, updateJob } from './job-store.js';
 import { createDraft, deleteDraft, getDraft, updateDraft } from './draft-store.js';
-import { normalizeSubmission } from './submission-validation.js';
+import { matchesSubmissionFingerprint, normalizeSubmission } from './submission-validation.js';
 import { RESUME_SIZE_ERROR } from '../src/lib/resumeLimits.js';
+import { APPLICATION_STAGES, REJECTION_REASON_LIMIT } from '../shared/application-stages.js';
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
 const port = Number(process.env.PORT || 3000);
@@ -107,7 +109,7 @@ async function handleApi(request, response, submit, inFlightSubmissions) {
   try {
     const existing = await getApplication(id);
     if (existing) {
-      if (existing.submissionFingerprint !== request.body.submissionFingerprint) {
+      if (!matchesSubmissionFingerprint(existing, request.body)) {
         return sendJson(response, 409, { code: 'APPLICATION_ID_CONFLICT', error: 'An application with this reference is already saved. Please contact employment@geolabs.net if you need to change it.' });
       }
       if (existing.deliveryStatus === 'delivered') return sendJson(response, 200, {
@@ -300,7 +302,8 @@ const parseFilters = value => {
 };
 
 async function handleAdminApplicationApi(request, response) {
-  if (!getAdminSession(request)) {
+  const session = getAdminSession(request);
+  if (!session) {
     sendJson(response, 401, { error: 'Microsoft admin authentication is required.' });
     return;
   }
@@ -381,12 +384,46 @@ async function handleAdminApplicationApi(request, response) {
     return;
   }
 
-  if (request.method === 'PATCH' && applicationId) {
+  if (request.method === 'PATCH' && applicationId && !resource && !documentKey) {
     try {
       const updates = await readJson(request);
       if (!updates || typeof updates !== 'object' || Array.isArray(updates)) return sendJson(response, 400, { error: 'Invalid update.' });
-      const editableFields = new Set(['stage', 'status', 'stageHistory', 'auditTrail', 'recruiterNotes', 'assignedTo', 'rating', 'tags']);
-      const application = await updateApplication(applicationId, Object.fromEntries(Object.entries(updates).filter(([key]) => editableFields.has(key))));
+      const changesStage = Object.hasOwn(updates, 'stage');
+      const includesReason = Object.hasOwn(updates, 'rejectionReason');
+      if (changesStage && !APPLICATION_STAGES.includes(updates.stage)) {
+        return sendJson(response, 400, { error: 'Choose Applied, Hired, or Rejected.' });
+      }
+      let reason;
+      if (includesReason) {
+        if (updates.stage !== 'rejected') {
+          return sendJson(response, 400, { error: 'A rejection reason can only be saved when moving to Rejected.' });
+        }
+        if (typeof updates.rejectionReason !== 'string') {
+          return sendJson(response, 400, { error: 'Enter the rejection reason as text.' });
+        }
+        reason = updates.rejectionReason.trim();
+        if (reason.length > REJECTION_REASON_LIMIT || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(updates.rejectionReason)) {
+          return sendJson(response, 400, { error: `Enter a plain-text rejection reason of ${REJECTION_REASON_LIMIT} characters or less.` });
+        }
+      }
+      const editableFields = new Set(['status', 'recruiterNotes', 'assignedTo', 'rating', 'tags']);
+      const application = changesStage
+        ? await moveApplicationStage(applicationId, updates.stage, reason, session.email)
+        : await updateApplication(applicationId, current => {
+          const patch = Object.fromEntries(Object.entries(updates).filter(([key]) => editableFields.has(key)));
+          const latestNote = Array.isArray(patch.recruiterNotes) ? patch.recruiterNotes.at(-1) : null;
+          const existingNotes = Array.isArray(current.recruiterNotes) ? current.recruiterNotes : [];
+          if (typeof latestNote?.note === 'string' && latestNote.note.trim() && !existingNotes.some(note =>
+            note?.note === latestNote.note && note?.createdAt === latestNote.createdAt && note?.authorEmail === latestNote.authorEmail)) {
+            // Do not replace the saved audit with a possibly stale client snapshot.
+            const currentAudit = Array.isArray(current.auditTrail) ? current.auditTrail : [];
+            patch.auditTrail = [...currentAudit, {
+              action: 'Note added', performedBy: session.email,
+              performedAt: new Date().toISOString(), details: 'Recruiter note added',
+            }];
+          }
+          return patch;
+        });
       if (!application) sendJson(response, 404, { error: 'Application not found.' });
       else sendJson(response, 200, { application });
     } catch (error) {

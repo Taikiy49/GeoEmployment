@@ -4,6 +4,7 @@ import FormSection from '../app/FormSection';
 import NavigationButtons from '../app/NavigationButtons';
 import { getSubmissionIssues } from '@/lib/applicationValidation';
 import { getEducationLevelLabel } from '@/lib/educationOptions';
+import { hasEducationDetails } from '../../../shared/education.js';
 
 export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, requiredFields = [] }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -13,7 +14,7 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
   const cannotSubmit = submissionIssues.length > 0;
   const actionGroups = new Map();
   const employment = (formData.employment || []).filter(hasEnteredDetails);
-  const education = (formData.education || []).filter(hasEnteredDetails);
+  const education = (formData.education || []).filter(hasEducationDetails);
 
   useEffect(() => {
     if (submitError) submitErrorRef.current?.focus();
@@ -115,7 +116,7 @@ export default function ReviewStep({ formData, onBack, onSubmit, onNavigate, req
             {education.map((edu, i) => (
               <div key={i} className="mb-2 last:mb-0">
                 <p className="break-words text-sm font-medium text-brand">{[edu.degree, edu.field].filter(Boolean).join(' — ') || edu.institution || `Education entry ${i + 1}`}</p>
-                <p className="break-words text-xs text-brand-muted">{[edu.degree || edu.field ? edu.institution : '', edu.location, edu.yearCompleted].filter(Boolean).join(', ')}</p>
+                <p className="break-words text-xs text-brand-muted">{[edu.degree || edu.field ? edu.institution : '', edu.location].filter(Boolean).join(', ')}</p>
               </div>
             ))}
           </ReviewBlock>

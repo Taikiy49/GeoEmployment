@@ -51,34 +51,35 @@ export default function JobsList() {
 
   return (
     <AdminLayout>
+      <h1 className="sr-only">Job Openings</h1>
       <div className="space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Job Openings</h1>
-            <p className="text-sm text-gray-500 mt-0.5">{reqs.length} total · {reqs.filter(r => r.status === 'published').length} published</p>
-          </div>
-          <Link to="/admin/jobs/new" className={cn(buttonVariants(), 'rounded-xl px-5 h-10 text-sm bg-brand hover:bg-brand-hover text-white font-bold shadow-lg shadow-brand/20')}>
-            <Plus className="w-4 h-4 mr-1.5" /> New Opening
-          </Link>
-        </div>
-
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search by title, department, office..."
-              className="w-full h-10 pl-10 pr-4 text-sm rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
+              <input
+                type="search"
+                name="opening-search"
+                aria-label="Search job openings"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search openings…"
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-3 text-base text-gray-900 placeholder:text-brand-muted sm:text-sm"
+              />
+            </div>
+            <Link to="/admin/jobs/new" className={cn(buttonVariants(), 'h-11 shrink-0 rounded-xl bg-brand px-3 font-bold text-white hover:bg-brand-hover sm:px-4')}>
+              <Plus aria-hidden="true" className="w-4 h-4" /> New Opening
+            </Link>
           </div>
-          <div className="flex gap-1.5 flex-wrap">
+          <div role="group" aria-label="Filter job openings by status" className="flex gap-1.5 flex-wrap">
             {STATUS_FILTERS.map(s => (
               <button
                 key={s}
+                type="button"
+                aria-pressed={statusFilter === s}
                 onClick={() => setStatusFilter(s)}
-                className={`px-3 py-2 rounded-xl text-[11px] font-semibold border transition-[color,background-color,border-color,box-shadow,transform] ${
+                className={`min-h-11 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
                   statusFilter === s
                     ? 'bg-brand/10 text-brand-hover border-brand/30'
                     : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300 hover:text-gray-900'

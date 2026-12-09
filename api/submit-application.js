@@ -4,6 +4,7 @@ import { buildApplicationDocx } from './generate-application-docx.js';
 import { convertDocxToPdf } from './convert-docx-to-pdf.js';
 import { buildApplicationDocumentPdfs } from './fill-application-documents.js';
 import { normalizeCanPerformDuties } from '../shared/application-documents.js';
+import { hasEducationDetails } from '../shared/education.js';
 
 const HR_RECIPIENTS = (
   process.env.HR_APPLICATION_EMAIL
@@ -95,10 +96,10 @@ const historyCards = (items, render) => {
       ${present(job.reasonForLeaving) ? `<div style="margin-top:8px;color:#475569;font-size:12px;"><strong>Reason for leaving:</strong> ${text(job.reasonForLeaving)}</div>` : ''}
     </div>`);
 
-  const education = historyCards(data.education, item => `
+  const education = historyCards((Array.isArray(data.education) ? data.education : []).filter(hasEducationDetails), item => `
     <div style="margin:0 0 10px;padding:14px 16px;border:1px solid #dfe5eb;border-radius:10px;background:#fff;">
       <div style="color:#172033;font-size:13px;font-weight:700;">${join([item.degree, item.field])}</div>
-      <div style="margin-top:3px;color:#64748b;font-size:12px;">${join([item.institution, item.location, item.yearCompleted])}</div>
+      <div style="margin-top:3px;color:#64748b;font-size:12px;">${join([item.institution, item.location])}</div>
     </div>`);
 
   const references = historyCards(data.references, item => `

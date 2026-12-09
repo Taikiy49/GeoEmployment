@@ -185,7 +185,7 @@ export default function JobBoard() {
         </video>
         <div className="absolute inset-0 bg-gradient-to-r from-brand/90 via-brand/65 to-brand/35" />
         <div className="absolute inset-0 bg-gradient-to-t from-brand/45 via-transparent to-brand/10" />
-        <div className="relative mx-auto w-full max-w-[var(--page-max)] px-[var(--page-gutter)] py-16 sm:py-24">
+        <div className="brand-container relative py-16 sm:py-24">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}

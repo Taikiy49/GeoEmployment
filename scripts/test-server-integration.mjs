@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +15,8 @@ process.env.MS_CLIENT_SECRET = 'test-secret';
 process.env.MS_TENANT_ID = 'test-tenant';
 const { createPortalServer } = await import('../server/ec2-server.js');
 const { createSubmissionHandler } = await import('../api/submit-application.js');
-const { getApplication, getApplicationDocumentPath, getResumePath, updateApplication } = await import('../server/application-store.js');
+const { getApplication, getApplicationDocumentPath, getResumePath, updateApplication, upsertSubmittedApplication } = await import('../server/application-store.js');
+const { normalizeSubmission } = await import('../server/submission-validation.js');
 const sent = [];
 const links = [];
 let failHr = false;
@@ -112,6 +113,8 @@ try {
   assert.equal(sent.length, 0, 'Malformed document responses must not send an email.');
   assert.deepEqual(await readdir(directory), [], 'Invalid submissions must not create applicant records.');
   const first = application('http-valid');
+  const education = [{ institution: 'Example High School', degree: 'High School Diploma' }, { institution: 'Example College', degree: 'B.S.' }];
+  first.applicationData.education = [{ ...education[0], yearCompleted: '1981' }, { ...education[1], yearsCompleted: '4' }];
   Object.assign(first, { stage: 'hired', documents: [{ key: 'stolen', storedFilename: '../../secret' }], resumeStoredFilename: '../../secret', submittedAt: '1900-01-01' });
   const submitted = await (await request('/api/submit-application', { method: 'POST', body: first })).json();
   assert.equal(submitted.applicationId, 'http-valid');
@@ -125,6 +128,9 @@ try {
   const record = await getApplication(first.id);
   assert.equal(record.stage, 'applied');
   assert.equal(record.applicationData.employment[0].duties, data.employment[0].duties);
+  assert.deepEqual(record.applicationData.education, education);
+  assert.match(sent[0].html, /Example High School/);
+  assert.doesNotMatch(sent[0].html, /1981/);
   assert.equal(record.deliveryStatus, 'delivered');
   assert.notEqual(record.submittedAt, '1900-01-01');
   assert.equal(record.resumeStoredFilename.includes('../'), false);
@@ -138,13 +144,94 @@ try {
     await request(document.url, { status: 401 });
   }
   assert.deepEqual(record.documents.filter(document => document.restricted).map(document => document.key), ['eeo-survey', 'veteran-status']);
-  await request(`/api/admin/applications/${first.id}`, { method: 'PATCH', auth: true, body: { stage: 'interview', documents: [{ key: 'stolen', storedFilename: '../../secret' }], resumeStoredFilename: '../../secret' } });
-  await request('/api/submit-application', { method: 'POST', body: first });
+  const recordPath = `/api/admin/applications/${first.id}`;
+  const rejectionReason = 'Required field experience not demonstrated.\nRevisit for an entry-level opening.';
+  await request(recordPath, { method: 'PATCH', body: { stage: 'rejected', rejectionReason }, status: 401 });
+  await request(recordPath, { method: 'PATCH', auth: true, body: { stage: 'rejected', rejectionReason }, headers: { Origin: 'https://unrelated.example.com' }, status: 403 });
+  for (const body of [
+    { stage: 'interview' }, { stage: 'Rejected' }, { stage: null },
+    { rejectionReason }, { stage: 'hired', rejectionReason }, { stage: 'applied', rejectionReason: '' },
+    { stage: 'rejected', rejectionReason: null }, { stage: 'rejected', rejectionReason: {} },
+    { stage: 'rejected', rejectionReason: 'a'.repeat(2001) }, { stage: 'rejected', rejectionReason: 'Not\u0000plain text' },
+  ]) {
+    await request(recordPath, { method: 'PATCH', auth: true, body, status: 400 });
+  }
+  assert.equal((await getApplication(first.id)).stage, 'applied');
+  const hired = (await (await request(recordPath, {
+    method: 'PATCH', auth: true, body: {
+      stage: 'hired', stageHistory: [{ changedBy: 'forged' }], auditTrail: [{ performedBy: 'forged' }],
+      documents: [{ key: 'stolen', storedFilename: '../../secret' }], resumeStoredFilename: '../../secret',
+    },
+  })).json()).application;
+  assert.equal(hired.stage, 'hired');
+  assert.deepEqual(hired.stageHistory.slice(0, -1), record.stageHistory);
+  assert.equal(hired.stageHistory.at(-1).changedBy, 'lola@geolabs.net');
+  assert.deepEqual(hired.auditTrail.slice(0, -1), record.auditTrail);
+  assert.equal(hired.auditTrail.at(-1).performedBy, 'lola@geolabs.net');
+  assert.deepEqual(hired.documents, record.documents);
+  assert.equal(hired.resumeStoredFilename, record.resumeStoredFilename);
+
+  const reject = () => request(recordPath, { method: 'PATCH', auth: true, body: { stage: 'rejected', rejectionReason: ` \n${rejectionReason}\n ` } });
+  const [rejected, retried] = await Promise.all((await Promise.all([reject(), reject()])).map(async response => (await response.json()).application));
+  assert.equal(rejected.stage, 'rejected');
+  assert.equal(rejected.stageHistory.length, hired.stageHistory.length + 1, 'A duplicated update must not create another stage event.');
+  assert.deepEqual(retried.stageHistory, rejected.stageHistory);
+  assert.deepEqual(rejected.stageHistory.at(-1), {
+    stage: 'rejected', changedAt: rejected.auditTrail.at(-1).performedAt,
+    changedBy: 'lola@geolabs.net', note: 'Stage moved to Rejected', rejectionReason,
+  });
+  assert.equal(rejected.rejectionReason, undefined, 'The reason belongs to the transition, not applicant data.');
+  assert.doesNotMatch(JSON.stringify(rejected.auditTrail), /Required field experience/);
+  await request(recordPath, { status: 401 });
+  const adminRecordResponse = await request(recordPath, { auth: true });
+  assert.equal(adminRecordResponse.headers.get('cache-control'), 'no-store');
+  assert.equal((await adminRecordResponse.json()).application.stageHistory.at(-1).rejectionReason, rejectionReason);
+  const note = { note: 'A stale tab can add a note safely.', createdAt: new Date().toISOString(), authorEmail: 'lola@geolabs.net' };
+  const staleNoteUpdate = () => request(recordPath, { method: 'PATCH', auth: true, body: {
+    recruiterNotes: [note], stageHistory: record.stageHistory, auditTrail: record.auditTrail,
+  } });
+  const withNote = (await (await staleNoteUpdate()).json()).application;
+  assert.deepEqual(withNote.recruiterNotes, [note]);
+  assert.deepEqual(withNote.stageHistory, rejected.stageHistory, 'A stale note update cannot replace stage history or its private reason.');
+  assert.deepEqual(withNote.auditTrail.slice(0, -1), rejected.auditTrail, 'A stale note update cannot replace prior audit events.');
+  assert.equal(withNote.auditTrail.at(-1).action, 'Note added');
+  assert.equal(withNote.auditTrail.at(-1).performedBy, 'lola@geolabs.net');
+  assert.deepEqual((await (await staleNoteUpdate()).json()).application.auditTrail, withNote.auditTrail, 'A repeated note update must not add a duplicate audit event.');
+  const publicRetry = await request('/api/submit-application', { method: 'POST', body: first });
+  assert.doesNotMatch(await publicRetry.text(), /Required field experience/);
   assert.equal(sent.length, 2, 'Retry of delivered application must not resend either email.');
-  assert.equal((await getApplication(first.id)).stage, 'interview');
-  assert.equal((await getApplication(first.id)).documents.length, 5);
+  assert.equal((await getApplication(first.id)).stage, 'rejected');
+  assert.deepEqual((await getApplication(first.id)).documents, record.documents);
+  for (const document of record.documents) {
+    const downloaded = Buffer.from(await (await request(document.url, { auth: true })).arrayBuffer());
+    const attachment = sent[0].attachments.find(item => item.filename === document.filename);
+    assert.deepEqual(downloaded, Buffer.from(attachment.content, 'base64'), 'Stage updates must not modify completed PDFs.');
+  }
+  await request(recordPath, { method: 'PATCH', auth: true, body: { stage: 'applied' } });
+  await request(recordPath, { method: 'PATCH', auth: true, body: { stage: 'rejected', rejectionReason: '  ' } });
+  const rejectedWithoutReason = await getApplication(first.id);
+  assert.equal(rejectedWithoutReason.stageHistory.at(-1).rejectionReason, undefined);
+  assert.equal(rejectedWithoutReason.stageHistory.at(-3).rejectionReason, rejectionReason);
+  assert.equal(sent.length, 2, 'Status changes must not notify applicants or resend application mail.');
   const conflict = await request('/api/submit-application', { method: 'POST', body: { ...first, applicationData: { ...data, lastName: 'Overwrite' } }, status: 409 });
   assert.equal((await conflict.json()).code, 'APPLICATION_ID_CONFLICT');
+  const legacyRecord = normalizeSubmission({ ...first, id: 'http-pre-upgrade' });
+  const { submissionFingerprint: _fingerprint, submittedAt: _submittedAt, isDraft: _isDraft,
+    stage: _stage, status: _status, source: _source, stageHistory: _history, auditTrail: _audit, ...legacySigned } = legacyRecord;
+  legacySigned.applicationData.education = [...first.applicationData.education, { yearCompleted: '1983' }];
+  const legacyCanonical = JSON.stringify(legacySigned, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+  legacyRecord.submissionFingerprint = createHash('sha256').update(legacyCanonical).digest('hex');
+  await upsertSubmittedApplication(legacyRecord, 'delivered');
+  const legacyRetry = { ...first, id: legacyRecord.id, applicationData: { ...first.applicationData, education } };
+  await request('/api/submit-application', { method: 'POST', body: legacyRetry });
+  assert.equal(sent.length, 2, 'A retry with legacy education years removed must not send again.');
+  await request('/api/submit-application', {
+    method: 'POST', body: { ...legacyRetry, applicationData: { ...legacyRetry.applicationData, education: [{ ...education[0], degree: 'Changed' }, education[1]] } }, status: 409,
+  });
+  await request('/api/submit-application', {
+    method: 'POST', body: { ...legacyRetry, resumeAttachment: { ...legacyRetry.resumeAttachment, content: Buffer.from('Different resume').toString('base64') } }, status: 409,
+  });
   assert.equal(getResumePath({ resumeStoredFilename: '../../secret' }), null);
   assert.equal(getApplicationDocumentPath({ documents: [{ key: 'bad', storedFilename: '../secret' }] }, 'bad'), null);
 
@@ -235,7 +322,7 @@ try {
   await request('/api/admin/applications/http-valid/resume', { auth: true, status: 404 });
   await request('/assets/missing-test.js', { status: 404 });
   await request('/api/admin/jobs/%FF', { auth: true, status: 400 });
-  console.log(`Server HTTP integration passed: ${checks} requests covering auth, validation, duplicate submits, email routing, saved PDFs/resumes, failure recovery, drafts, and jobs. No external email or production data used.`);
+  console.log(`Server HTTP integration passed: ${checks} requests covering auth, private stage updates, validation, duplicate submits, email routing, saved PDFs/resumes, failure recovery, drafts, and jobs. No external email or production data used.`);
 } finally {
   await new Promise(resolve => server.close(resolve));
   await rm(directory, { recursive: true, force: true });

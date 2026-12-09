@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { ReqStatusBadge } from './Dashboard';
+import { APPLICATION_STAGES, APPLICATION_STAGE_LABELS, displayApplicationStage } from '../../../shared/application-stages.js';
 
 export default function JobDetail() {
   const { id } = useParams();
@@ -18,7 +19,7 @@ export default function JobDetail() {
   useEffect(() => {
     Promise.all([
       appClient.entities.JobRequisition.filter({ id }),
-      appClient.entities.Application.filter({ requisitionId: id, isDraft: false }),
+      appClient.entities.Application.filter({ requisitionId: id, status: 'active', isDraft: false }, '-created_date', 500),
     ]).then(([reqs, applications]) => {
       setReq(reqs[0]);
       setApps(applications);
@@ -49,10 +50,9 @@ export default function JobDetail() {
   if (error && !req) return <AdminLayout><div className="mx-auto mt-20 max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm"><p className="text-sm font-bold text-red-700">{error}</p><button onClick={() => window.location.reload()} className="mt-3 text-xs font-bold text-brand-hover">Try again</button></div></AdminLayout>;
   if (!req) return <AdminLayout><p className="text-center py-16 text-gray-500">Requisition not found.</p></AdminLayout>;
 
-  const stageGroups = ['applied', 'under_review', 'phone_screen', 'interview', 'offer', 'hired'].reduce((acc, s) => {
-    acc[s] = apps.filter(a => a.stage === s).length;
-    return acc;
-  }, {});
+  const stageCounts = Object.fromEntries(APPLICATION_STAGES.map(stage => [stage, 0]));
+  for (const app of apps) stageCounts[displayApplicationStage(app.stage)] += 1;
+  const applicationsUrl = `/admin/applications?requisitionId=${encodeURIComponent(id)}`;
 
   return (
     <AdminLayout>
@@ -99,15 +99,15 @@ export default function JobDetail() {
         <div className="bg-white rounded-2xl border border-gray-200 p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-gray-900">Application Pipeline — <span className="text-brand-hover">{apps.length}</span> total</h2>
-            <Link to={`/admin/applications?requisitionId=${id}`} className="text-xs text-brand-hover hover:text-brand flex items-center gap-1 font-medium transition-colors">
+            <Link to={applicationsUrl} className="text-xs text-brand-hover hover:text-brand flex items-center gap-1 font-medium transition-colors">
               <Users className="w-3.5 h-3.5" /> View All
             </Link>
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-            {Object.entries(stageGroups).map(([stage, count]) => (
-              <Link key={stage} to={`/admin/applications?requisitionId=${id}&stage=${stage}`} className="text-center p-2 rounded-xl hover:bg-gray-50 transition-colors group">
-                <div className="text-xl font-black text-gray-900 group-hover:text-brand-hover transition-colors">{count}</div>
-                <div className="text-[9px] text-gray-500 mt-0.5 capitalize font-medium">{stage.replace('_', ' ')}</div>
+          <div className="grid grid-cols-3 gap-3">
+            {APPLICATION_STAGES.map(stage => (
+              <Link key={stage} to={`${applicationsUrl}&stage=${stage}`} className="text-center p-2 rounded-xl hover:bg-gray-50 transition-colors group">
+                <div className="text-xl font-black text-gray-900 group-hover:text-brand-hover transition-colors">{stageCounts[stage]}</div>
+                <div className="text-xs text-gray-600 mt-0.5 font-medium">{APPLICATION_STAGE_LABELS[stage]}</div>
               </Link>
             ))}
           </div>

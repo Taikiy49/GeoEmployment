@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { normalizeSkillCategories, normalizeState, normalizeStreetAddress, sanitizeResult } from '../api/parse-resume.js';
-import { countResumeValues, mergeResumeAutofill } from '../src/lib/resumeAutofill.js';
+import parseResume, { buildPrompt, normalizeSkillCategories, normalizeState, normalizeStreetAddress, sanitizeResult } from '../api/parse-resume.js';
+import { countResumeValues, mergeResumeAutofill, summarizeResumeData } from '../src/lib/resumeAutofill.js';
 import { INITIAL_FORM_DATA } from '../src/lib/initialFormData.js';
 
 const parsed = sanitizeResult({
@@ -13,7 +13,11 @@ const parsed = sanitizeResult({
     zip: '96797',
     highestEducationLevel: 'bachelor',
     employment: [{ company: 'Pacific Materials Lab', position: 'Lab Technician', dateFrom: '2023-06', dateTo: '' }],
-    education: [{ institution: 'University of Hawaiʻi', degree: 'B.S.', field: 'Civil Engineering', yearCompleted: '2023' }],
+    education: [
+      { institution: 'University of Hawaiʻi', degree: 'B.S.', field: 'Civil Engineering', yearCompleted: '2023' },
+      { institution: 'Example High School', degree: 'High School Diploma', graduationYear: '2019' },
+      { yearCompleted: '2027' },
+    ],
     references: [{ name: 'Malia Spencer', company: 'Pacific Materials Lab', phone: '(808) 555-0110' }],
     skillsTechnical: 'Soil classification and compaction testing',
     explicitSkills: ['Soil classification and compaction testing'],
@@ -25,6 +29,11 @@ const parsed = sanitizeResult({
 assert.equal(parsed.data.state, 'HI');
 assert.equal(parsed.data.employment[0].dateFrom, '2023-06');
 assert.equal(parsed.data.highestEducationLevel, 'bachelor');
+assert.deepEqual(parsed.data.education, [
+  { institution: 'University of Hawaiʻi', location: '', degree: 'B.S.', field: 'Civil Engineering' },
+  { institution: 'Example High School', location: '', degree: 'High School Diploma', field: '' },
+]);
+assert.match(buildPrompt(), /Do not extract, infer, or append dates of attendance, graduation years, or counts of years completed/);
 
 const current = {
   ...INITIAL_FORM_DATA,
@@ -49,7 +58,7 @@ const manualEducation = [
   { institution: 'First school', degree: 'Manual degree' },
   { institution: 'Second school' },
   { institution: 'Third school' },
-  { institution: 'Fourth school', degree: 'Manual certificate' },
+  { institution: 'Fourth school', degree: 'Manual certificate', yearCompleted: '2022' },
 ];
 const withAdditionalEducation = mergeResumeAutofill({ ...INITIAL_FORM_DATA, education: manualEducation }, {
   education: [
@@ -60,8 +69,10 @@ const withAdditionalEducation = mergeResumeAutofill({ ...INITIAL_FORM_DATA, educ
 });
 assert.equal(withAdditionalEducation.education.length, 4, 'Autofill must preserve all manually added entries.');
 assert.deepEqual(withAdditionalEducation.education[0], { ...manualEducation[0], field: 'Added field of study' });
-assert.deepEqual(withAdditionalEducation.education[3], { ...manualEducation[3], yearCompleted: '2024' });
-assert.equal(manualEducation[3].yearCompleted, undefined, 'Autofill must not mutate the prior form state.');
+assert.deepEqual(withAdditionalEducation.education[3], { institution: 'Fourth school', degree: 'Manual certificate' });
+assert.equal(manualEducation[3].yearCompleted, '2022', 'Autofill must not mutate the prior form state.');
+assert.equal(countResumeValues({ education: [{ yearCompleted: '2024', yearsCompleted: '4' }] }), 0);
+assert.deepEqual(summarizeResumeData({ education: [{ yearCompleted: '2024' }] }), []);
 
 const vianneSkills = normalizeSkillCategories({
   skillsTechnical: 'Onshape, Solidworks, soldering, circuit assembly, data analysis, Microsoft Office',
@@ -162,4 +173,41 @@ assert.equal([
   ...refinedSkills.skillsSummary.split(', '),
 ].filter(value => /attention to detail/i.test(value)).length, 1);
 
-console.log('Resume autofill sanitization and safe merge passed.');
+// Inspect the real endpoint's provider request and response without any network calls.
+const originalFetch = globalThis.fetch;
+const originalKey = process.env.ANTHROPIC_API_KEY;
+let providerRequest;
+let result;
+let status;
+try {
+  process.env.ANTHROPIC_API_KEY = 'isolated-test-not-a-credential';
+  globalThis.fetch = async (_url, options) => {
+    providerRequest = JSON.parse(options.body);
+    return Response.json({ stop_reason: 'end_turn', content: [{
+      type: 'text',
+      text: JSON.stringify({ data: {
+        education: [{ institution: 'Example High School', degree: 'High School Diploma', yearCompleted: '1993', yearsCompleted: '4' }],
+        employment: [{ company: 'Example Employer', dateFrom: '2020-01' }],
+      } }),
+    }] });
+  };
+  await parseResume({ method: 'POST', body: { resumeAttachment: {
+    filename: 'example.txt', type: 'text/plain',
+    content: Buffer.from('Education: Example High School, diploma, class of 1993.').toString('base64'),
+  } } }, {
+    status(code) { status = code; return this; },
+    json(body) { result = body; return this; },
+  });
+} finally {
+  globalThis.fetch = originalFetch;
+  if (originalKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+  else process.env.ANTHROPIC_API_KEY = originalKey;
+}
+assert.equal(status, 200);
+const properties = providerRequest.output_config.format.schema.properties.data.properties;
+assert.deepEqual(Object.keys(properties.education.items.properties), ['institution', 'location', 'degree', 'field']);
+assert.match(providerRequest.system, /Do not extract, infer, or append dates of attendance/);
+assert.deepEqual(result.data.education, [{ institution: 'Example High School', location: '', degree: 'High School Diploma', field: '' }]);
+assert.equal(result.data.employment[0].dateFrom, '2020-01');
+
+console.log('Resume autofill provider schema, sanitization, and safe merge passed.');

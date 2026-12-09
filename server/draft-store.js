@@ -2,12 +2,18 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MAX_RESUME_BYTES } from '../src/lib/resumeLimits.js';
+import { educationEntriesWithoutDates } from '../shared/education.js';
 
 const dataDirectory = process.env.APPLICATION_DATA_DIR || '/var/lib/geolabs-employment-portal';
 const draftsFile = join(dataDirectory, 'application-drafts.json');
 const resumesDirectory = join(dataDirectory, 'draft-resumes');
 const ttlMs = Number(process.env.APPLICATION_DRAFT_TTL_DAYS || 30) * 24 * 60 * 60 * 1000;
 let writeQueue = Promise.resolve();
+
+const normalizeEducation = payload => Array.isArray(payload?.formData?.education) ? {
+  ...payload,
+  formData: { ...payload.formData, education: educationEntriesWithoutDates(payload.formData.education) },
+} : payload;
 
 const hashToken = token => createHash('sha256').update(String(token || '')).digest('hex');
 const safeFilename = value => String(value || 'resume')
@@ -89,7 +95,7 @@ export async function createDraft(payload) {
       createdAt: now,
       updatedAt: now,
       expiresAt: new Date(Date.now() + ttlMs).toISOString(),
-      payload: draftPayload,
+      payload: normalizeEducation(draftPayload),
       resume,
     };
     drafts.push(record);
@@ -113,7 +119,7 @@ export async function getDraft(token, { includeResume = true } = {}) {
       if (error.code !== 'ENOENT') throw error;
     }
   }
-  return { ...record.payload, expiresAt: record.expiresAt, resumeAttachment };
+  return { ...normalizeEducation(record.payload), expiresAt: record.expiresAt, resumeAttachment };
 }
 
 export async function updateDraft(token, payload) {
@@ -128,7 +134,7 @@ export async function updateDraft(token, payload) {
       ...existing,
       updatedAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + ttlMs).toISOString(),
-      payload: draftPayload,
+      payload: normalizeEducation(draftPayload),
       resume,
     };
     await writeDrafts(drafts);

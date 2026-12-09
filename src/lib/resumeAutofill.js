@@ -1,3 +1,5 @@
+import { educationEntriesWithoutDates, hasEducationDetails } from '../../shared/education.js';
+
 const scalarFields = [
   'firstName', 'middleName', 'lastName', 'address', 'city', 'state', 'zip', 'email',
   'driverLicense', 'highestEducationLevel', 'skillsYearsExperience', 'skillsPrimaryFocus',
@@ -38,7 +40,7 @@ export function mergeResumeAutofill(current, extracted, metadata = {}) {
   }
   if (isBlank(next.cell) && !isBlank(extracted?.phone)) next.cell = extracted.phone;
   next.employment = mergeRecords(current.employment, extracted?.employment, 'company', 3);
-  next.education = mergeRecords(current.education, extracted?.education, 'institution', 3);
+  next.education = mergeRecords(educationEntriesWithoutDates(current.education), educationEntriesWithoutDates(extracted?.education), 'institution', 3);
   next.references = mergeRecords(current.references, extracted?.references, 'name', 3);
   next.resumeAutoFillTimestamp = new Date().toISOString();
   next.resumeAutoFillModel = metadata.model || '';
@@ -49,10 +51,13 @@ export function mergeResumeAutofill(current, extracted, metadata = {}) {
 export function countResumeValues(data) {
   let count = 0;
   for (const field of [...scalarFields, 'phone']) if (!isBlank(data?.[field])) count += 1;
-  for (const collection of ['employment', 'education', 'references']) {
+  for (const collection of ['employment', 'references']) {
     for (const record of (Array.isArray(data?.[collection]) ? data[collection] : [])) {
       count += Object.values(record || {}).filter(value => !isBlank(value)).length;
     }
+  }
+  for (const record of educationEntriesWithoutDates(data?.education)) {
+    count += Object.values(record).filter(value => !isBlank(value)).length;
   }
   return count;
 }
@@ -62,7 +67,8 @@ export function summarizeResumeData(data) {
   const name = [data?.firstName, data?.middleName, data?.lastName].filter(Boolean).join(' ');
   if (name || data?.email || data?.phone || data?.address) items.push({ label: 'Contact details', count: [name, data?.email, data?.phone, data?.address].filter(Boolean).length });
   if (data?.employment?.length) items.push({ label: 'Employment history', count: data.employment.length });
-  if (data?.education?.length || data?.highestEducationLevel) items.push({ label: 'Education', count: data.education?.length || 1 });
+  const educationCount = Array.isArray(data?.education) ? data.education.filter(hasEducationDetails).length : 0;
+  if (educationCount || data?.highestEducationLevel) items.push({ label: 'Education', count: educationCount || 1 });
   const skills = ['skillsPrimaryFocus', 'skillsTechnical', 'skillsCommunication', 'fieldLabExperience', 'computerSkills', 'skillsSummary'].filter(field => data?.[field]).length;
   if (skills) items.push({ label: 'Skills and experience', count: skills });
   const credentials = ['certifications', 'professionalOrgs', 'professionalLicenses', 'affiliations'].filter(field => data?.[field]).length;

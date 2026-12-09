@@ -202,16 +202,19 @@ try {
       }
       await next(page);
       await checkPage(page, 'Education History');
+      assert.equal(await page.getByLabel(/year[s]? completed|graduation year/i).count(), 0);
       await select(page, 'Highest Level of Education Completed', fixture.educationLevel);
       if (fixture.selfIdentify) await page.getByRole('button', { name: 'Add education', exact: true }).click();
       for (let index = 1; index <= (fixture.selfIdentify ? 3 : 2); index++) {
         await fill(page.getByRole('group', { name: `Education ${index}` }), {
           'Institution Name': `${fixture.university} ${index}`, 'City / State or Country': `${fixture.city}, ${fixture.state}`,
           'Degree / Diploma': index === 1 ? fixture.degree : 'Certificate',
-          'Field of Study': fixture.study, 'Year Completed': String(2022 - index),
+          'Field of Study': fixture.study,
         });
       }
       await fill(page, { 'Additional Education': 'Synthetic continuing education — project documentation' });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.screenshot({ path: join(folder, 'education.png'), fullPage: true, animations: 'disabled' });
       await next(page);
       await checkPage(page, 'Professional Skills');
       await fill(page, {
@@ -306,6 +309,9 @@ try {
         ['2022-01', ''], ['2021-01', '2021-12'], ['2020-01', '2020-12'],
       ], 'Month picker must preserve the ISO month format and the blank end date for the current role.');
       assert.equal(stored.applicationData.education.filter(entry => entry.institution).length, fixture.selfIdentify ? 3 : 2);
+      for (const entries of [posted[0].applicationData.education, stored.applicationData.education]) {
+        assert.ok(entries.every(entry => Object.keys(entry).every(key => ['institution', 'location', 'degree', 'field'].includes(key))));
+      }
       assert.equal(stored.applicationData.references.filter(item => item.name).length, 3);
       assert.equal(stored.eeoData.gender, fixture.selfIdentify ? 'Female' : '');
       assert.equal(stored.eeoData.race, fixture.selfIdentify ? 'Asian (not Hispanic or Latino)' : 'I do not wish to disclose.');
@@ -334,6 +340,7 @@ try {
         if (file.key === 'complete-application') {
           assert.match(contents, new RegExp(escapePattern(fixture.company.toLowerCase())));
           assert.match(contents, new RegExp(escapePattern(fixture.university.toLowerCase())));
+          assert.doesNotMatch(contents, /years? completed|graduation year/i);
         }
         await writeFile(join(folder, file.filename), bytes);
         documents[file.key] = { filename: file.filename, pages };

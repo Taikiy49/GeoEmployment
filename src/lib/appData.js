@@ -1,3 +1,5 @@
+import { APPLICATION_STAGES, buildApplicationStageUpdate, REJECTION_REASON_LIMIT } from '../../shared/application-stages.js';
+
 const storage = typeof window !== 'undefined' ? window.localStorage : null;
 
 const memory = {};
@@ -356,7 +358,17 @@ export const appData = {
         const apps = getCollection('geolabs_applications', []);
         const index = apps.findIndex((app) => app.id === id);
         if (index === -1) return null;
-        apps[index] = { ...apps[index], ...updates, updated_date: new Date().toISOString() };
+        let nextUpdates = updates;
+        if (Object.hasOwn(updates, 'rejectionReason') && (
+          updates.stage !== 'rejected' || typeof updates.rejectionReason !== 'string' || updates.rejectionReason.trim().length > REJECTION_REASON_LIMIT
+        )) throw new Error('Invalid rejection reason.');
+        if (Object.hasOwn(updates, 'stage')) {
+          if (!APPLICATION_STAGES.includes(updates.stage)) throw new Error('Choose Applied, Hired, or Rejected.');
+          const actor = readStore('geolabs_current_user', null)?.email || 'admin';
+          nextUpdates = buildApplicationStageUpdate(apps[index], updates.stage, updates.rejectionReason?.trim(), actor);
+          if (!nextUpdates) return apps[index];
+        }
+        apps[index] = { ...apps[index], ...nextUpdates, updated_date: new Date().toISOString() };
         saveCollection('geolabs_applications', apps);
         return apps[index];
       },

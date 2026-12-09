@@ -38,7 +38,7 @@ const applicants = [
     driverLicense: 'Yes — Hawaiʻi Class 3',
     highestEducationLevel: "Bachelor's degree",
     education: [
-      { institution: 'University of Hawaiʻi at Mānoa', location: 'Honolulu, HI', degree: 'B.S.', field: 'Civil Engineering', yearCompleted: '2026' },
+      { institution: 'University of Hawaiʻi at Mānoa', location: 'Honolulu, HI', degree: 'B.S.', field: 'Civil Engineering' },
     ],
     employment: [
       {
@@ -88,8 +88,8 @@ const applicants = [
     driverLicense: 'Yes — California Class C',
     highestEducationLevel: "Master's degree",
     education: [
-      { institution: 'University of California, Berkeley', location: 'Berkeley, CA', degree: 'M.S.', field: 'Geotechnical Engineering', yearCompleted: '2022' },
-      { institution: 'San José State University', location: 'San José, CA', degree: 'B.S.', field: 'Civil Engineering', yearCompleted: '2020' },
+      { institution: 'University of California, Berkeley', location: 'Berkeley, CA', degree: 'M.S.', field: 'Geotechnical Engineering' },
+      { institution: 'San José State University', location: 'San José, CA', degree: 'B.S.', field: 'Civil Engineering' },
     ],
     employment: [
       {
@@ -150,8 +150,8 @@ const applicants = [
     driverLicense: 'Yes — Hawaiʻi Class 4',
     highestEducationLevel: 'High school diploma',
     education: [
-      { institution: 'Waialua High School', location: 'Waialua, HI', degree: 'High School Diploma', field: 'General Studies', yearCompleted: '2018' },
-      { institution: 'Honolulu Community College', location: 'Honolulu, HI', degree: 'Certificate', field: 'Diesel Mechanics', yearCompleted: '2020' },
+      { institution: 'Waialua High School', location: 'Waialua, HI', degree: 'High School Diploma', field: 'General Studies' },
+      { institution: 'Honolulu Community College', location: 'Honolulu, HI', degree: 'Certificate', field: 'Diesel Mechanics' },
     ],
     employment: [
       {
@@ -265,7 +265,7 @@ const buildTestResume = async applicant => Packer.toBuffer(new Document({
       ...applicant.education.map(item => new Paragraph({
         spacing: { after: 100 },
         children: [new TextRun({
-          text: `${item.degree} ${item.field} — ${item.institution}, ${item.yearCompleted}`,
+          text: `${item.degree} ${item.field} — ${item.institution}`,
           size: 20,
           color: '172033',
         })],

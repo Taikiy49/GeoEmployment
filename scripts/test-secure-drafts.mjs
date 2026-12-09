@@ -8,7 +8,9 @@ const { createDraft, deleteDraft, getDraft, updateDraft } = await import('../ser
 
 const created = await createDraft({
   email: 'secure-draft@example.com',
-  formData: { firstName: 'Secure', lastName: 'Draft', email: 'secure-draft@example.com' },
+  formData: { firstName: 'Secure', lastName: 'Draft', email: 'secure-draft@example.com', education: [
+    { institution: 'Example High School', degree: 'GED', yearCompleted: '1981' },
+  ] },
   currentStep: 2,
   completedSteps: [0, 1],
   activeTasks: { 2: 1 },
@@ -22,9 +24,11 @@ const created = await createDraft({
 assert.ok(created.token.length >= 40, 'Draft tokens must have high entropy.');
 const rawStore = await readFile(join(process.env.APPLICATION_DATA_DIR, 'application-drafts.json'), 'utf8');
 assert.doesNotMatch(rawStore, new RegExp(created.token), 'Plain draft tokens must never be persisted.');
+assert.doesNotMatch(rawStore, /yearCompleted/);
 
 const restored = await getDraft(created.token);
 assert.equal(restored.formData.firstName, 'Secure');
+assert.deepEqual(restored.formData.education, [{ institution: 'Example High School', degree: 'GED' }]);
 assert.equal(Buffer.from(restored.resumeAttachment.content, 'base64').toString(), 'secure resume');
 
 await updateDraft(created.token, {
@@ -38,6 +42,9 @@ assert.equal((await getDraft(created.token)).formData.city, 'Waipahu');
 
 const file = join(process.env.APPLICATION_DATA_DIR, 'application-drafts.json');
 const records = JSON.parse(await readFile(file, 'utf8'));
+records[0].payload.formData.education[0].yearCompleted = '1981';
+await writeFile(file, JSON.stringify(records), { mode: 0o600 });
+assert.deepEqual((await getDraft(created.token)).formData.education, restored.formData.education, 'Previously saved drafts must not return the year.');
 records[0].expiresAt = new Date(Date.now() - 1000).toISOString();
 await writeFile(file, JSON.stringify(records), { mode: 0o600 });
 assert.equal(await getDraft(created.token), null, 'Expired drafts must not be restorable.');

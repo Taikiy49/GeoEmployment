@@ -1,6 +1,7 @@
 import { extname } from 'node:path';
 import { convertOfficeDocumentToPdf } from './convert-docx-to-pdf.js';
 import { MAX_RESUME_BYTES, RESUME_SIZE_ERROR } from '../src/lib/resumeLimits.js';
+import { EDUCATION_FIELDS } from '../shared/education.js';
 
 const CLAUDE_MODEL = process.env.CLAUDE_RESUME_MODEL?.trim() || 'claude-haiku-5-5';
 const ALLOWED_TYPES = new Set([
@@ -39,13 +40,7 @@ const employmentSchema = {
 };
 const educationSchema = {
   type: 'object',
-  properties: {
-    institution: stringSchema,
-    location: stringSchema,
-    degree: stringSchema,
-    field: stringSchema,
-    yearCompleted: stringSchema,
-  },
+  properties: Object.fromEntries(EDUCATION_FIELDS.map(field => [field, stringSchema])),
 };
 const referenceSchema = {
   type: 'object',
@@ -267,7 +262,7 @@ function sanitizeResult(result, now = new Date()) {
       .filter(nonEmptyRecord),
     education: (Array.isArray(source.education) ? source.education : [])
       .slice(0, 3)
-      .map(item => cleanRecord(item, ['institution', 'location', 'degree', 'field', 'yearCompleted']))
+      .map(item => cleanRecord(item, EDUCATION_FIELDS))
       .filter(nonEmptyRecord),
     highestEducationLevel: '',
     skillsYearsExperience: trim(source.skillsYearsExperience, 100),
@@ -355,6 +350,7 @@ Rules:
 - Convert full U.S. state names and common typographic variants such as Hawaiʻi, Hawai'i, and Hawaii to their two-letter postal code.
 - reason for leaving is intentionally excluded and must never be inferred.
 - Map the highest completed education to the provided enum. Do not treat an in-progress degree as completed.
+- For education, return only the school name, location, degree or diploma, and field of study. Do not extract, infer, or append dates of attendance, graduation years, or counts of years completed to any education value.
 - Populate skill lists from sections explicitly labeled Skills, Competencies, Tools, Technologies, Software, or equivalent concise skill lists. Do not turn employment responsibilities, accomplishment bullets, or job-duty sentences into skills.
 - Return explicitSkills as the exact, verbatim individual entries found in those explicitly labeled skill/tool/software sections. Return an empty array if the resume has no such section. Never put a phrase derived only from a work-history bullet into explicitSkills.
 - Skills must be concise noun phrases, not complete sentences, employment actions, or copied job bullets.

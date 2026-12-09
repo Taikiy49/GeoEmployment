@@ -128,6 +128,8 @@ After changing production environment values, restart the service so the server 
 
 Voluntary self-identification records are generated separately from the supervisor-facing application package. Legacy disability-form draft fields are ignored and removed during normalization; the current applicant flow does not request disability self-identification.
 
+Education records collect the school, location, degree or diploma, and field of study without asking for attendance or graduation dates or a count of years completed. Résumé autofill and draft recovery omit old structured education-date fields. Uploaded résumés are sent as supplied, and previously saved applications and PDFs are not rewritten.
+
 The main application excludes the EEO, protected-veteran, and alcohol/drug agreement pages. Each of those three forms is a standalone PDF with independent page numbering. Generated packets use Arial, compact justified policy text, no contents page, and no printed internal processing tables. Blank extra education records are omitted. Signed records remain in storage; they are not deleted just because internal audit fields are excluded from the printout. Existing saved PDFs are not silently regenerated when code changes.
 
 ### Submission and email safeguards

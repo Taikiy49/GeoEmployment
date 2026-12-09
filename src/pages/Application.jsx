@@ -14,6 +14,7 @@ import { INITIAL_FORM_DATA } from '../lib/initialFormData';
 import { deleteResumeFile, getResumeFile, resumeRecordToAttachment, saveResumeFile } from '../lib/resumeStorage';
 import { getApplicationProgress, getSubmissionIssues } from '../lib/applicationValidation';
 import { REQUIRED_APPLICATION_FIELDS } from '../../shared/application-validation.js';
+import { educationEntriesWithoutDates, emptyEducation, hasEducationDetails } from '../../shared/education.js';
 import { officeOptionValue } from '../lib/officeOptions';
 
 import StartStep from '../components/steps/StartStep';
@@ -76,10 +77,9 @@ const readSavedFormData = (rawValue) => {
 };
 
 const normalizeSavedForm = data => {
-  const blank = () => ({ institution: '', location: '', degree: '', field: '', yearCompleted: '' });
-  const entries = (Array.isArray(data?.education) ? data.education : [])
-    .filter((item, index) => index < 2 || Object.values(item || {}).some(value => String(value || '').trim()));
-  while (entries.length < 2) entries.push(blank());
+  const entries = educationEntriesWithoutDates(data?.education)
+    .filter((item, index) => index < 2 || hasEducationDetails(item));
+  while (entries.length < 2) entries.push(emptyEducation());
   return { ...data, education: entries, preferredLocation: officeOptionValue(data?.preferredLocation) };
 };
 
@@ -670,7 +670,7 @@ export default function Application() {
       <div className="min-h-screen bg-slate-50">
         <Header />
         <main id="main-content" tabIndex={-1} className="brand-container py-10">
-          <div role="status" className="mx-auto flex max-w-6xl items-center gap-3 rounded-lg border border-brand-line bg-white p-5 text-sm text-brand">
+          <div role="status" className="flex items-center gap-3 rounded-lg border border-brand-line bg-white p-5 text-sm text-brand">
             <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
             Restoring your saved application…
           </div>
@@ -684,12 +684,12 @@ export default function Application() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Header />
-        <main id="main-content" tabIndex={-1} className="max-w-2xl mx-auto px-2 py-8 text-center">
+        <main id="main-content" tabIndex={-1} className="brand-container py-8 text-center">
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 p-4 sm:p-5"
+            className="mx-auto max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 p-4 sm:p-5"
           >
             <motion.div
               initial={{ scale: 0 }}
@@ -761,7 +761,7 @@ export default function Application() {
       <div ref={applicationSurfaceRef}>
       <Header />
       <main id="main-content" tabIndex={-1} className="brand-container py-8 sm:py-10">
-        <div className="max-w-6xl mx-auto space-y-5">
+        <div className="space-y-5">
 
           {/* Draft restored banner */}
           {draftRestored && (

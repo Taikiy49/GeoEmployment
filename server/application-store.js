@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { buildApplicationStageUpdate } from '../shared/application-stages.js';
 
 const dataDirectory = process.env.APPLICATION_DATA_DIR || '/var/lib/geolabs-employment-portal';
 const applicationsFile = join(dataDirectory, 'applications.json');
@@ -96,9 +97,12 @@ export async function updateApplication(id, updates) {
     const applications = await readApplications();
     const index = applications.findIndex(item => item.id === id);
     if (index < 0) return null;
-    const { id: _ignoredId, created_date: _ignoredCreated, resumeStoredFilename: _ignoredResume, ...safeUpdates } = updates;
+    const current = applications[index];
+    const nextUpdates = typeof updates === 'function' ? updates(current) : updates;
+    if (!nextUpdates) return current;
+    const { id: _ignoredId, created_date: _ignoredCreated, resumeStoredFilename: _ignoredResume, ...safeUpdates } = nextUpdates;
     applications[index] = {
-      ...applications[index],
+      ...current,
       ...safeUpdates,
       id,
       updated_date: new Date().toISOString(),
@@ -106,6 +110,10 @@ export async function updateApplication(id, updates) {
     await writeApplications(applications);
     return applications[index];
   });
+}
+
+export function moveApplicationStage(id, stage, rejectionReason, actor) {
+  return updateApplication(id, current => buildApplicationStageUpdate(current, stage, rejectionReason, actor));
 }
 
 export async function saveApplicationDocuments(applicationId, documents) {

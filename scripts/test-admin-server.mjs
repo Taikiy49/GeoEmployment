@@ -21,9 +21,17 @@ const server = createPortalServer({ submit: rejectExternalAction, sendContinueEm
 try {
   await upsertSubmittedApplication({
     id: 'app-admin-test', firstName: 'Admin', lastName: 'Workflow', email: 'admin.workflow@example.com',
-    status: 'active', stage: 'applied', submittedAt: new Date().toISOString(),
+    status: 'active', stage: 'phone_screen', submittedAt: new Date().toISOString(),
     requisitionTitle: 'Engineering Technician or Trainee (Field)',
-    applicationData: { firstName: 'Admin', lastName: 'Workflow', email: 'admin.workflow@example.com' },
+    applicationData: {
+      firstName: 'Admin', lastName: 'Workflow', email: 'admin.workflow@example.com',
+      highestEducationLevel: 'bachelor',
+      education: [
+        { institution: 'Synthetic High School', degree: 'High School Diploma', location: 'Waipahu, HI', yearCompleted: '1988' },
+        { institution: 'Synthetic University', degree: 'B.S.', yearCompleted: '1994' },
+        { yearCompleted: '1977' },
+      ],
+    },
     recruiterNotes: [], stageHistory: [], auditTrail: [],
     resumeAttachment: { filename: 'Admin-Workflow-Resume.pdf', type: 'application/pdf', content: Buffer.from('%PDF-1.4\nIsolated resume download fixture.').toString('base64') },
   }, 'delivered');
@@ -43,12 +51,19 @@ try {
     child.on('exit', code => code === 0 ? resolve() : reject(new Error(`Real admin browser workflow exited ${code}.`)));
   });
   const application = await getApplication('app-admin-test');
-  assert.equal(application.stage, 'under_review');
+  assert.equal(application.stage, 'rejected');
   assert.equal(application.recruiterNotes.length, 1);
   assert.equal(application.recruiterNotes[0].note, 'Reviewed during automated admin workflow test.');
   assert.equal(application.recruiterNotes[0].authorEmail, 'lola@geolabs.net');
-  assert.equal(application.stageHistory.at(-1).stage, 'under_review');
+  assert.equal(application.stageHistory.length, 1, 'Cancel must leave no persisted stage change.');
+  assert.equal(application.stageHistory[0].stage, 'rejected');
+  const reason = 'Synthetic rejection review: documented qualification not met.';
+  assert.equal(application.stageHistory[0].rejectionReason, reason);
+  const { stageHistory: _stageHistory, ...applicationWithoutStageHistory } = application;
+  assert.equal(JSON.stringify(applicationWithoutStageHistory).includes(reason), false, 'The reason belongs only in the internal stage history.');
   assert.equal(application.documents.length, 2);
+  assert.deepEqual(application.applicationData.education.map(entry => entry.yearCompleted), ['1988', '1994', '1977'],
+    'Displaying a legacy record, adding a note, or moving its stage must not rewrite its education data.');
   const job = (await listJobs()).find(item => item.title === 'Admin Workflow Test Opening');
   assert.ok(job, 'The browser-created opening must exist in persistent server storage.');
   assert.equal(job.status, 'closed');

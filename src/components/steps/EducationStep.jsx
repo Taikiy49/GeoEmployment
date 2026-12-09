@@ -4,11 +4,11 @@ import FormSection from '../app/FormSection';
 import FormField from '../app/FormField';
 import NavigationButtons from '../app/NavigationButtons';
 import { EDUCATION_LEVELS } from '@/lib/educationOptions';
+import { emptyEducation } from '../../../shared/education.js';
 
 export default function EducationStep({ formData, setFormData, onNext, onBack }) {
   const id = useId();
   const addButton = useRef(null);
-  const emptyEducation = () => ({ institution: '', location: '', degree: '', field: '', yearCompleted: '' });
   const education = [...(Array.isArray(formData.education) ? formData.education : [])];
   while (education.length < 2) education.push(emptyEducation());
 
@@ -16,9 +16,6 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
     setFormData(prev => ({
       ...prev,
       highestEducationLevel: value,
-      education: ['less-than-high-school', 'high-school'].includes(value)
-        ? (prev.education || []).map(item => ({ ...item, yearCompleted: '' }))
-        : (prev.education || []),
     }));
   };
 
@@ -62,7 +59,6 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
             placeholder="Select one…"
             options={EDUCATION_LEVELS}
             required
-            hint="High-school graduation dates are not requested. Postsecondary years are optional and used only for credential verification."
           />
         </div>
         <div className="space-y-5">
@@ -102,19 +98,14 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
                   label="Degree / Diploma"
                   value={edu.degree}
                   onChange={(v) => updateEdu(i, 'degree', v)}
-                  placeholder="e.g., B.S., M.S., Ph.D."
+                  placeholder="e.g., High school diploma, GED, or B.S."
                 />
                 <FormField
                   label="Field of Study"
                   value={edu.field}
                   onChange={(v) => updateEdu(i, 'field', v)}
+                  className="sm:col-span-2"
                   placeholder="e.g., Environmental Science"
-                />
-                <FormField
-                  label="Year Completed"
-                  value={edu.yearCompleted}
-                  onChange={(v) => updateEdu(i, 'yearCompleted', v)}
-                  placeholder="e.g., 2020"
                 />
               </div>
             </div>
@@ -136,6 +127,7 @@ export default function EducationStep({ formData, setFormData, onNext, onBack })
             onChange={(v) => setFormData(prev => ({ ...prev, educationAdditional: v }))}
             rows={3}
             placeholder="Additional schools, in-progress programs, licenses, or certifications"
+            hint="Please leave out dates of attendance or graduation."
           />
         </div>
       </FormSection>

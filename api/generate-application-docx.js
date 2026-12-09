@@ -38,6 +38,7 @@ import {
 } from '../src/lib/legalTexts.js';
 import { getEducationLevelLabel } from '../src/lib/educationOptions.js';
 import { normalizeCanPerformDuties } from '../shared/application-documents.js';
+import { hasEducationDetails } from '../shared/education.js';
 
 const NAVY = '111923';
 const BRONZE = 'A65F2A';
@@ -402,7 +403,7 @@ export async function buildApplicationDocx(application, options = {}) {
     ['Highest Level of Education Completed', getEducationLevelLabel(data.highestEducationLevel)],
     ['Additional Education', data.educationAdditional],
   ]));
-  const education = (Array.isArray(data.education) ? data.education : []).filter(hasEnteredValue);
+  const education = (Array.isArray(data.education) ? data.education : []).filter(hasEducationDetails);
   if (!education.length) children.push(body('No education entries were provided.', { italics: true }));
   for (let index = 0; index < education.length; index += 1) {
     const school = education[index];
@@ -413,7 +414,6 @@ export async function buildApplicationDocx(application, options = {}) {
         ['City / State or Country', school.location],
         ['Degree / Diploma', school.degree],
         ['Field of Study', school.field],
-        ['Year Completed', school.yearCompleted],
       ]),
     );
   }
