@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { appClient } from '@/api/localClient';
 import { Link, useLocation } from 'react-router-dom';
-import { MapPin, Clock, Briefcase, ChevronRight, Search, Users, Award, TrendingUp, Heart, Star, Shield, FileText } from 'lucide-react';
+import { MapPin, Clock, Briefcase, ChevronRight, Users, Award, TrendingUp, Heart, Star, Shield, FileText } from 'lucide-react';
 import { motion, useInView, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Header from '../components/app/Header';
 import useSEO from '../hooks/useSEO';
 import AppFooter from '../components/app/AppFooter';
+import SearchField from '../components/app/SearchField';
 
 const EMP_LABELS = {
   full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract',
@@ -283,33 +284,27 @@ export default function JobBoard() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="flex flex-col sm:flex-row gap-3 mb-6"
+            className="mb-6 flex flex-wrap items-start gap-3"
           >
-            <div className="relative flex-1">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
-              <input
-                type="search"
-                name="position-search"
-                aria-label="Search open positions"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search open positions…"
-                className="brand-field h-12 w-full pl-11 pr-4"
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
+            <SearchField
+              label="Search open positions"
+              name="position-search"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search open positions…"
+              className="basis-full sm:flex-[1_1_16rem]"
+            />
+            <div role="group" aria-label="Filter open positions by department" className="flex min-w-0 max-w-full flex-wrap gap-2">
               {departments.map(d => (
-                <motion.button
+                <button
                   key={d}
                   type="button"
                   onClick={() => setDeptFilter(d)}
                   aria-pressed={deptFilter === d}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="brand-control brand-control--outline px-3 py-2"
+                  className="brand-control brand-control--outline max-w-full px-3 py-2 text-start [overflow-wrap:anywhere]"
                 >
                   {d === 'all' ? 'All Departments' : d}
-                </motion.button>
+                </button>
               ))}
             </div>
           </motion.div>

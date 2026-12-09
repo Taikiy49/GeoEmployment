@@ -15,7 +15,7 @@ export default function MonthPicker({ id, label, value, onChange, hintId, disabl
   const previousYear = useRef(null);
   const yearInput = useRef(null);
   const selected = parseMonth(value);
-  const display = selected ? `${months[Number(selected[2]) - 1]} ${selected[1]}` : 'Select month and year';
+  const display = selected ? `${months[Number(selected[2]) - 1]} ${selected[1]}` : 'Select month…';
   const defaultYear = selected?.[1] || String(new Date().getFullYear());
   const validYear = /^\d{4}$/.test(year) && Number(year) > 0;
   const displayedYear = validYear ? Number(year) : Number(defaultYear);

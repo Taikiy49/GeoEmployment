@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { appClient } from '@/api/localClient';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Eye, Pencil, Briefcase, RefreshCw } from 'lucide-react';
+import { Plus, Eye, Pencil, Briefcase, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import SearchField from '../../components/app/SearchField';
 import { ReqStatusBadge } from './Dashboard';
 
 const STATUS_FILTERS = ['all', 'draft', 'published', 'paused', 'closed'];
@@ -55,19 +56,15 @@ export default function JobsList() {
       <div className="space-y-5">
         {/* Filters */}
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <div className="relative min-w-0 flex-1">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
-              <input
-                type="search"
-                name="opening-search"
-                aria-label="Search job openings"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search openings…"
-                className="brand-field h-11 w-full pl-10 pr-3"
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchField
+              name="opening-search"
+              label="Search job openings"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search openings…"
+              className="flex-[1_1_12.5rem]"
+            />
             <Link to="/admin/jobs/new" className="brand-control brand-control--primary shrink-0 gap-2 px-3 sm:px-4">
               <Plus aria-hidden="true" className="w-4 h-4" /> New Opening
             </Link>
@@ -111,7 +108,7 @@ export default function JobsList() {
                     <th scope="col" className={COLUMN_HEADING}>Title</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden sm:table-cell`}>Department</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden md:table-cell`}>Type</th>
-                    <th scope="col" className={COLUMN_HEADING}>Status</th>
+                    <th scope="col" className={`${COLUMN_HEADING} hidden min-[480px]:table-cell`}>Status</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden lg:table-cell`}>Deadline</th>
                     <th scope="col" className={`${COLUMN_HEADING} text-right`}>Actions</th>
                   </tr>
@@ -124,10 +121,13 @@ export default function JobsList() {
                           {req.title}
                         </Link>
                         <div className="brand-meta mt-0.5">{req.office || '—'}</div>
+                        <div className="mt-1 min-[480px]:hidden">
+                          <span className="sr-only">Status: </span><ReqStatusBadge status={req.status} />
+                        </div>
                       </td>
                       <td className={`${TABLE_CELL} brand-support hidden [overflow-wrap:anywhere] sm:table-cell`}>{req.department}</td>
                       <td className={`${TABLE_CELL} brand-support hidden capitalize md:table-cell`}>{req.employmentType?.replace('_', ' ') || '—'}</td>
-                      <td className={TABLE_CELL}><ReqStatusBadge status={req.status} /></td>
+                      <td className={`${TABLE_CELL} hidden min-[480px]:table-cell`}><ReqStatusBadge status={req.status} /></td>
                       <td className={`${TABLE_CELL} brand-meta hidden tabular-nums lg:table-cell`}>{req.applicationDeadline || '—'}</td>
                       <td className={TABLE_CELL}>
                         <div className="grid min-w-[5.75rem] grid-cols-2 items-center justify-end gap-1 sm:flex sm:min-w-0">

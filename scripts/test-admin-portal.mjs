@@ -146,7 +146,7 @@ try {
   assert.deepEqual((await stageFilters.allTextContents()).map(label => label.trim().replace(/\s*\(\d+\)$/, '').toLowerCase()),
     ['all stages', ...stages.map(stage => stage.toLowerCase())], 'The list offers only the three current stages.');
   await stageFilters.filter({ hasText: /^applied\b/i }).click();
-  await page.getByRole('row').filter({ hasText: 'Admin Workflow' }).getByText('Applied', { exact: true }).waitFor();
+  await page.getByRole('row').filter({ hasText: 'Admin Workflow' }).getByText('Applied', { exact: true }).filter({ visible: true }).waitFor();
   await page.getByRole('link', { name: /Review/ }).click();
   await page.getByRole('heading', { name: 'Admin Workflow' }).waitFor();
   if (serverMode) {
@@ -266,7 +266,7 @@ try {
 
   await page.getByRole('link', { name: 'Applications', exact: true }).click();
   await stageFilters.filter({ hasText: /^rejected\b/i }).click();
-  await page.getByRole('row').filter({ hasText: 'Admin Workflow' }).getByText('Rejected', { exact: true }).waitFor();
+  await page.getByRole('row').filter({ hasText: 'Admin Workflow' }).getByText('Rejected', { exact: true }).filter({ visible: true }).waitFor();
   assert.equal(await page.getByText(rejectionReason, { exact: true }).count(), 0, 'The reason does not appear in the application list.');
 
   await page.getByRole('link', { name: 'Job Openings' }).click();
@@ -292,7 +292,7 @@ try {
   await page.waitForURL(/\/admin\/jobs\/job-/);
   await page.getByRole('heading', { name: 'Admin Workflow Test Opening' }).waitFor();
   const createdJobUrl = page.url();
-  await page.getByText('Published', { exact: true }).first().waitFor();
+  await page.getByText('Published', { exact: true }).filter({ visible: true }).first().waitFor();
 
   await page.goto(`${baseUrl}/`);
   await page.getByText('Admin Workflow Test Opening', { exact: true }).waitFor();
@@ -303,12 +303,12 @@ try {
   await page.getByRole('button', { name: 'Save Draft' }).click();
   await page.getByText('Updated workflow test opening description.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Pause' }).click();
-  await page.getByText('Paused', { exact: true }).first().waitFor();
+  await page.getByText('Paused', { exact: true }).filter({ visible: true }).first().waitFor();
   await page.goto(`${baseUrl}/`);
   assert.equal(await page.getByText('Admin Workflow Test Opening', { exact: true }).count(), 0, 'Paused openings must be hidden from applicants.');
   await page.goBack();
   await page.getByRole('button', { name: 'Resume' }).click();
-  await page.getByText('Published', { exact: true }).first().waitFor();
+  await page.getByText('Published', { exact: true }).filter({ visible: true }).first().waitFor();
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByText('Closed', { exact: true }).first().waitFor();
   await page.reload();

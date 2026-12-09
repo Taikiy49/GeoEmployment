@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { appClient } from '@/api/localClient';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import DeliveryStatus from '../../components/admin/DeliveryStatus';
+import SearchField from '../../components/app/SearchField';
 import { StageBadge } from './Dashboard';
 import { APPLICATION_STAGES, APPLICATION_STAGE_LABELS, displayApplicationStage } from '../../../shared/application-stages.js';
 
@@ -67,18 +68,14 @@ export default function ApplicationsList() {
         {/* Filters */}
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12.5rem,auto)_auto]">
-            <div className="relative col-span-2 min-w-0 sm:col-span-1">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
-              <input
-                type="search"
-                name="application-search"
-                aria-label="Search applications"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search name, email, position…"
-                className="brand-field h-11 w-full pl-10 pr-3"
-              />
-            </div>
+            <SearchField
+              name="application-search"
+              label="Search applications"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search name, email, position…"
+              className="col-span-2 sm:col-span-1"
+            />
             <select
               aria-label="Filter by job"
               value={jobFilter}
@@ -127,7 +124,7 @@ export default function ApplicationsList() {
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th scope="col" className={COLUMN_HEADING}>Applicant</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden sm:table-cell`}>Position</th>
-                    <th scope="col" className={COLUMN_HEADING}>Stage</th>
+                    <th scope="col" className={`${COLUMN_HEADING} hidden min-[480px]:table-cell`}>Stage</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden md:table-cell`}>Applied</th>
                     <th scope="col" className={`${COLUMN_HEADING} hidden lg:table-cell`}>Recruiter</th>
                     <th scope="col" className={COLUMN_HEADING}><span className="sr-only">Actions</span></th>
@@ -145,6 +142,9 @@ export default function ApplicationsList() {
                             <div className="brand-label">{app.firstName} {app.lastName}</div>
                             <div className="brand-meta">{app.email}</div>
                             <DeliveryStatus application={app} compact />
+                            <div className="mt-1 min-[480px]:hidden">
+                              <span className="sr-only">Stage: </span><StageBadge stage={app.stage} />
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -152,7 +152,7 @@ export default function ApplicationsList() {
                         <div className="brand-support text-brand">{app.requisitionTitle || app.positionAppliedFor || '—'}</div>
                         <div className="brand-meta">{reqMap[app.requisitionId]?.department || ''}</div>
                       </td>
-                      <td className={TABLE_CELL}><StageBadge stage={app.stage} /></td>
+                      <td className={`${TABLE_CELL} hidden min-[480px]:table-cell`}><StageBadge stage={app.stage} /></td>
                       <td className={`${TABLE_CELL} brand-meta hidden tabular-nums md:table-cell`}>
                         {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : new Date(app.created_date).toLocaleDateString()}
                       </td>

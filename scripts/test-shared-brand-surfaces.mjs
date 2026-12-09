@@ -16,6 +16,7 @@ const browser = await chromium.launch({
   headless: true,
 });
 const jobTitle = 'Synthetic Geotechnical Engineer';
+const extraDepartments = ['Engineering / Laboratory / Materials', 'Geotechnical Field Services', 'Laboratory Testing and Inspection', 'Drilling Operations'];
 const applicant = { firstName: 'Synthetic', lastName: 'Applicant', email: 'candidate@example.invalid' };
 const fixture = {
   'geolabs_data_version': 'original-content-v1',
@@ -24,7 +25,11 @@ const fixture = {
     department: 'Engineering', office: 'Waipahu, HI', employmentType: 'full_time',
     status: 'published', publishedDate: '2026-07-15T10:00:00.000Z',
     description: 'Solely for visual regression tests. No recruitment or application is involved.',
-  }]),
+  }, ...extraDepartments.map((department, index) => ({
+    id: `brand-surface-job-${index}`, title: `Synthetic Opening ${index + 1}`,
+    department, office: 'Waipahu, HI', employmentType: 'full_time',
+    status: 'published', publishedDate: '2026-07-15T10:00:00.000Z',
+  }))]),
   'geolabs_applications': JSON.stringify([{
     ...applicant, id: 'brand-surface-application', stage: 'applied', status: 'active', isDraft: false,
     requisitionTitle: jobTitle, requisitionId: 'brand-surface-job',
@@ -106,6 +111,41 @@ async function checkFieldFocus(page, locator, label) {
   await locator.blur();
 }
 
+async function checkSearchAlignment(locator, label, minWidth = 0) {
+  const geometry = await locator.evaluate(element => {
+    const icon = element.parentElement.querySelector('svg');
+    const field = element.getBoundingClientRect();
+    const glyph = icon.getBoundingClientRect();
+    return {
+      width: field.width,
+      centerDelta: glyph.top + glyph.height / 2 - field.top - field.height / 2,
+      gapBeforeText: field.left + Number.parseFloat(getComputedStyle(element).paddingInlineStart) - glyph.right,
+      decorative: icon.getAttribute('aria-hidden'),
+      pointerEvents: getComputedStyle(icon).pointerEvents,
+    };
+  });
+  assert.ok(geometry.width >= minWidth, `${label}: search has room for its placeholder and query.`);
+  assert.ok(Math.abs(geometry.centerDelta) <= 1, `${label}: icon is centered on the search field (${geometry.centerDelta}px off).`);
+  assert.ok(geometry.gapBeforeText >= 8, `${label}: search text clears the icon by at least 8px.`);
+  assert.equal(geometry.decorative, 'true');
+  assert.equal(geometry.pointerEvents, 'none');
+}
+
+async function checkControlIcon(locator, edge, inset, label) {
+  const geometry = await locator.evaluate((element, edge) => {
+    const button = element.getBoundingClientRect();
+    const icon = element.querySelector('svg').getBoundingClientRect();
+    return {
+      inset: edge === 'left' ? icon.left - button.left : button.right - icon.right,
+      centerDelta: icon.top + icon.height / 2 - button.top - button.height / 2,
+      size: icon.width,
+    };
+  }, edge);
+  near(geometry.centerDelta, 0, `${label} icon vertical alignment`);
+  near(geometry.inset, inset, `${label} icon inset`);
+  near(geometry.size, 16, `${label} icon size`);
+}
+
 async function checkFrame(page, label, ...elements) {
   const dimensions = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
@@ -174,6 +214,18 @@ async function run(width) {
     checkField(jobSearch, 'Public board');
     checkAction(jobFilter, 'Department filter', { selected: true });
     checkAction(jobAction, 'General application', { primary: true });
+    near(jobFilter.height, jobSearch.height, 'Public search and filter heights');
+    await checkSearchAlignment(searchPositions, 'Careers search', 250);
+    await searchPositions.fill(jobTitle);
+    await page.getByRole('heading', { name: 'Synthetic Opening 1', exact: true }).waitFor({ state: 'hidden' });
+    await searchPositions.clear();
+    const drilling = page.getByRole('button', { name: 'Drilling Operations', exact: true });
+    await drilling.click();
+    assert.equal(await drilling.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('heading', { name: 'Synthetic Opening 4', exact: true }).waitFor();
+    await page.getByRole('heading', { name: jobTitle, exact: true }).waitFor({ state: 'hidden' });
+    await departments.click();
+    await page.getByRole('heading', { name: jobTitle, exact: true }).waitFor();
     await checkFrame(page, 'Public board', jobHeading, jobSearch, jobFilter, jobAction);
     await checkFieldFocus(page, searchPositions, 'Search positions');
     await capture(page, `board-${width}`, page.getByRole('heading', { name: 'Current opportunities' }));
@@ -199,6 +251,10 @@ async function run(width) {
     assert.equal(support.color, muted, 'Application description color');
     await checkFrame(page, 'Application', formHeading, appField, next);
     await checkFieldFocus(page, firstName, 'First name');
+    const state = page.getByRole('combobox', { name: 'State', exact: true });
+    await checkControlIcon(state, 'right', 17, 'State dropdown');
+    await checkControlIcon(page.getByRole('button', { name: 'Continue on another device', exact: true }), 'left', 9, 'Continue on another device');
+    await checkControlIcon(page.getByRole('button', { name: 'Read aloud', exact: true }), 'left', 9, 'Read aloud');
     await capture(page, `application-${width}`, personalInformation);
 
     await page.goto(new URL('/admin', base).href);
@@ -214,6 +270,12 @@ async function run(width) {
     const newOpening = await style(page.getByRole('link', { name: 'New Opening', exact: true }));
     checkField(adminSearch, 'HR jobs');
     checkAction(newOpening, 'New opening', { primary: true });
+    near(adminSearch.height, newOpening.height, 'HR search and New Opening heights');
+    await checkSearchAlignment(searchOpenings, 'HR job search', 198);
+    const jobLink = page.getByRole('link', { name: jobTitle, exact: true });
+    const jobRow = page.getByRole('row').filter({ has: jobLink });
+    await jobRow.getByText('Published', { exact: true }).filter({ visible: true }).waitFor();
+    if (width < 480) assert.ok((await jobLink.locator('..').boundingBox()).width >= 130, 'Narrow HR job rows leave space for readable titles.');
     await checkFrame(page, 'HR jobs', adminSearch, newOpening);
     await checkFieldFocus(page, searchOpenings, 'Search job openings');
     await capture(page, `jobs-${width}`, searchOpenings);
@@ -228,6 +290,10 @@ async function run(width) {
     const refresh = await style(page.getByRole('button', { name: 'Refresh', exact: true }));
     checkField(candidateSearch, 'HR applications');
     checkAction(refresh, 'Refresh applications');
+    near(candidateSearch.height, refresh.height, 'HR application search and Refresh heights');
+    await checkSearchAlignment(searchApplications, 'HR application search');
+    const candidateRow = page.getByRole('row').filter({ hasText: `${applicant.firstName} ${applicant.lastName}` });
+    await candidateRow.getByText('Applied', { exact: true }).filter({ visible: true }).waitFor();
     assert.equal(stages.background, yellow, 'Selected HR stage filters use the same yellow.');
     assert.equal(stages.color, ink, 'Selected HR stage filters use the same slate text.');
     assert.ok(stages.height >= 44, 'Selected HR stage filters keep a 44px minimum target.');
@@ -236,7 +302,7 @@ async function run(width) {
 
     assert.deepEqual(errors, [], 'No browser errors');
     assert.deepEqual(writes, [], 'No requests to change data, submit applications, or send email');
-    console.log(`PASS ${width}px: shared headings, fields, actions, palette, and viewport bounds across Careers, application, and HR.`);
+    console.log(`PASS ${width}px: shared headings, fields, search icon alignment, actions, palette, and viewport bounds across Careers, application, and HR.`);
   } finally {
     await context.close();
   }
@@ -244,7 +310,7 @@ async function run(width) {
 
 try {
   if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
-  for (const width of [390, 1440]) await run(width);
+  for (const width of [320, 390, 640, 768, 1024, 1440]) await run(width);
 } finally {
   await browser.close();
 }

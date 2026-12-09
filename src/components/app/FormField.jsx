@@ -56,7 +56,7 @@ export default function FormField({
 
       {type === 'select' ? (
         <Select value={value || ''} onValueChange={onChange} disabled={disabled}>
-          <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} aria-describedby={hintId} className="brand-field h-[52px] border-[var(--scrollbar-thumb)] bg-white text-base text-brand focus:border-brand-focus focus:ring-2 focus:ring-brand-focus">
+          <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} aria-describedby={hintId} className="brand-field h-[52px] gap-2 border-[var(--scrollbar-thumb)] bg-white px-4 text-base text-brand shadow-none [&>svg]:text-brand-muted [&>svg]:opacity-100 focus:border-brand-focus focus:ring-2 focus:ring-brand-focus">
             <SelectValue placeholder={placeholder || 'Select…'} />
           </SelectTrigger>
           <SelectContent collisionPadding={12} className="rounded-lg border-brand-line bg-white text-brand shadow-lg motion-reduce:animate-none">

@@ -794,7 +794,7 @@ export default function Application() {
               )}
               <div className="flex min-w-0 flex-wrap items-center gap-x-0.5">
                 {currentStep > 0 && (
-                  <button type="button" onClick={openContinueLink} className="brand-control inline-flex items-center gap-1.5 px-1 text-left text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus sm:px-2">
+                  <button type="button" onClick={openContinueLink} className="brand-control gap-2 px-2 text-left text-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-focus">
                     <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> Continue on another device
                   </button>
                 )}

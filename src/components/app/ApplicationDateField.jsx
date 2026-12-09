@@ -83,7 +83,7 @@ export default function ApplicationDateField({ label, value, onValueChange, comp
             disabled={inputProps.disabled}
             className={`absolute inset-y-0 right-0.5 my-auto grid scroll-mt-24 place-items-center rounded-md text-brand-muted hover:bg-brand-soft hover:text-brand focus-visible:ring-inset disabled:opacity-50 ${compact ? 'h-6 w-7' : 'h-11 w-11'}`}
           >
-            <CalendarDays aria-hidden="true" className={compact ? 'h-3.5 w-3.5' : 'h-5 w-5'} />
+            <CalendarDays aria-hidden="true" className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
           </button>
         </PopoverTrigger>
         <PopoverContent
